@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-11-06a -->
+<!-- BUILD_TAG: 2026-12-06a -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -270,7 +270,7 @@
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-11-06a');
+console.log('BUILD_TAG: 2026-12-06a');
 
 // ---------- ③ ロゴ／Castのタップで更新 ----------
 document.getElementById('brand').onclick = loadJobs;
@@ -675,6 +675,7 @@ function timeBounds(){
 // 応募文が下書きとしてセット済みか（未応募・応募不可ではない）
 function isReady(j){
   if(isLogoJob(j) && !j.logo) return false;   // ロゴコンペは画像と提案文がそろってセット済み
+  if(j && j.draftSkip) return false;          // build 2026-12-06a：送信を止めている行（要情報・提案停止中など）は全件応募に数えない
   return j && j.status!=='応募済み' && j.body && String(j.body).indexOf('【応募不可】')!==0;
 }
 
@@ -709,7 +710,8 @@ function openLogoFull(row, kind){
 function logoCardHtml(j, applied){
   let h = '';
   if(!applied){
-    if(j.logo && j.body) h += '<div class="logo-tag">🎨 ロゴと提案文セット済み（画像を確認してから送信）</div>';
+    if(j.logo && j.body && j.draftSkip) h += '<div class="logo-tag">🎨 ロゴと提案文は作成済み（送信は保留中）</div>';
+    else if(j.logo && j.body) h += '<div class="logo-tag">🎨 ロゴと提案文セット済み（画像を確認してから送信）</div>';
     else if(j.logo) h += '<div class="logo-tag">🎨 ロゴ作成済み・提案文なし</div>';
     else if(!j.draftSkip) h += '<div class="logo-tag">🎨 ロゴ未作成（定時の作成で作ります）</div>';
   }
