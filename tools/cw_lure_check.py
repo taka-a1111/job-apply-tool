@@ -13,6 +13,11 @@
         ／本文に未経験・初心者・好きな方・マニュアル完備・ジャンル多数 のどれか
   C. 過去に勧誘の返信（年齢・職業・副業・スクール経験・今後の目標・生活スタイル＋面談日程）を送ってきた
      クライアント（BLOCK_CLIENTS）、またはクライアント名に「20代」を含む
+  D. 報酬欄と本文の金額の大きな食い違い：公開ページの「契約金額（目安）」の下限が、
+     本文の記事の報酬（記事単価×記事数、なければ文字単価×文字数×記事数）の5倍以上
+  E. 通話が前提＋初心者・副業向け：「メッセージのみのやり取りはご遠慮」などの通話前提の書き方と、
+     未経験・初心者・副業・在宅・フリーランスに興味 などの言葉がそろう
+  C・D・E は本人確認済み・レビュー多数のクライアントでも外す（安いテスト記事でレビューを集めている相手がいるため）。
 
 使い方: python3 -I cw_lure_check.py [--dry-run]
 環境変数: CAST_URL（GAS の /exec URL）, CAST_TOKEN（API トークン）
@@ -40,6 +45,17 @@ RE_WANT = re.compile(r"募集人数\s*(\d+)\s*人")
 RE_DATES = re.compile(r"掲載日\s*(\d{4})年(\d{1,2})月(\d{1,2})日\s*応募期限\s*(\d{4})年(\d{1,2})月(\d{1,2})日")
 RE_RANGE = re.compile(r"固定報酬制\s*(?:30,000円\s*〜\s*50,000円|50,000円\s*〜\s*100,000円)")
 RE_CLIENT = re.compile(r"の仕事の依頼\s+(.{1,40}?)\s+(?:[\d.]+|-)\s*\(\d+件のレビュー\)")
+RE_MEYASU_MIN = re.compile(r"契約金額（目安）[:：]\s*([\d,]+)円\s*〜")
+RE_UNIT = re.compile(r"記事単価\s*([\d,]+)\s*円")
+RE_UNIT_BODY = re.compile(r"1記事(?:あたり)?\s*[:：]?\s*([\d,]+)\s*円")
+RE_COUNT = re.compile(r"記事数\s*(\d+)\s*記事")
+RE_CHARS = re.compile(r"1記事あたりの文字数\s*(\d+)\s*文字")
+RE_CHARRATE = re.compile(r"文字単価\s*固定報酬制\s*([\d.]+)\s*円")
+MISMATCH_RATIO = 5  # 目安の下限が本文の金額のこの倍数以上なら「大きく食い違う」
+RE_CALL = re.compile(r"メッセージ(?:のみ|だけ)[^。\n]{0,30}(?:ご遠慮|お断り|不可|NG|対象外)"
+                     r"|(?:通話|ビデオ通話|音声通話)[^。\n]{0,15}(?:必須|前提|できる方|可能な方)")
+LURE_WORDS = ["未経験", "初心者", "初めて", "副業", "在宅", "スキマ時間", "主婦", "フリーランスにも興味",
+              "フリーランスに興味", "将来的に"]
 BEGINNER_WORDS = ["未経験", "初心者", "好きな方", "マニュアル完備", "ジャンル多数", "複数ジャンル", "ジャンルは幅広"]
 
 # 応募後に勧誘の定型質問（年齢・職業・副業・スクール経験・今後の目標・生活スタイル＋面談日程）を送ってきたクライアント。
@@ -109,6 +125,40 @@ def judge(page, client=""):
     if hit:
         return True, f"過去に勧誘の返信があったクライアント（{hit}）"
 
+    i = text.find("仕事の詳細")
+    j = text.find("この仕事の特徴", i if i >= 0 else 0)
+    summary = text[text.find("仕事の概要"):i] if i >= 0 and "仕事の概要" in text else ""
+    detail = text[i:j if j > i else i + 4000] if i >= 0 else ""
+    feats = text[j:j + 200] if j >= 0 else ""
+
+    # D. 報酬欄の目安と本文の金額の大きな食い違い
+    m = RE_MEYASU_MIN.search(summary)
+    if m:
+        low = yen(m.group(1))
+        cnt = RE_COUNT.search(summary)
+        n = int(cnt.group(1)) if cnt else 0
+        unit = RE_UNIT.search(feats) or RE_UNIT_BODY.search(detail)
+        total = 0
+        if unit and n:
+            total = yen(unit.group(1)) * n
+        elif n:
+            r_ = RE_CHARRATE.search(summary)
+            c_ = RE_CHARS.search(summary)
+            if r_ and c_:
+                total = int(float(r_.group(1)) * int(c_.group(1)) * n)
+        if total and low >= total * MISMATCH_RATIO:
+            return True, f"報酬欄の目安{m.group(1)}円〜と本文の金額{total:,}円（{n}記事）が食い違う"
+
+    # E. 通話が前提＋初心者・副業向け
+    m = RE_CALL.search(detail)
+    if m:
+        words = [w for w in LURE_WORDS if w in detail]
+        if "求めるレベル 初心者" in summary and "初心者" not in words:
+            words.append("求めるレベル初心者")
+        if words:
+            call = "メッセージのみのやり取りはご遠慮" if m.group(0).startswith("メッセージ") else "通話が必須"
+            return True, f"通話が前提（{call}）・" + "・".join(words[:3]) + "向け"
+
     # A. 極端に安い報酬＋本人確認未提出
     lows = []
     m = RE_MEYASU.search(text)
@@ -140,7 +190,6 @@ def judge(page, client=""):
                 signs.append(f"応募期限{(b - a).days}日")
         if RE_RANGE.search(text):
             signs.append("報酬欄が定型の幅")
-        i = text.find("仕事の詳細")
         body = text[i:i + 3000] if i >= 0 else text
         words = [w for w in BEGINNER_WORDS if w in body]
         if words:
