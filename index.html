@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-06a -->
+<!-- BUILD_TAG: 2026-12-15a -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -176,6 +176,15 @@
   .kw-add { width:100%; background:transparent; color:var(--green); border:1px dashed var(--green); border-radius:10px; padding:11px; font-size:14px; cursor:pointer; font-family:inherit; margin-top:2px; }
   .set-save-row { display:flex; gap:8px; margin-top:16px; }
   .applyall-wrap { padding:10px 12px 0; background:var(--card); }
+  .auto-box { border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.6; border:1px solid; }
+  .auto-box .st { font-size:15px; font-weight:700; margin-bottom:2px; }
+  .auto-box.ok { background:rgba(6,199,85,.10); border-color:rgba(6,199,85,.55); color:#cfe9d8; }
+  .auto-box.ok .st { color:#3ddc84; }
+  .auto-box.warn { background:var(--amber-soft); border-color:var(--amber); color:#f1e2bd; }
+  .auto-box.warn .st { color:var(--amber); }
+  .auto-box.ng { background:rgba(240,80,80,.13); border-color:#e06060; color:#f3caca; }
+  .auto-box.ng .st { color:#ff7a7a; }
+  .applied-tag { font-size:12.5px; color:#8fd6a8; margin-top:6px; }
   .applyall-btn { width:100%; font-family:inherit; font-size:16px; font-weight:700; color:#04310f; background:var(--green); border:none; border-radius:10px; padding:12px; cursor:pointer; }
   .applyall-btn:active { opacity:0.8; }
   .applyall-btn.empty { background:#22262c; color:var(--muted); font-weight:600; }
@@ -194,7 +203,7 @@
   </div>
 
   <div class="applyall-wrap">
-    <button class="applyall-btn" id="applyall-btn" onclick="applyAll()">🚀 全件応募</button>
+    <div class="auto-box ok" id="auto-box"><div class="st">自動応募の状態を確認中…</div></div>
   </div>
 
   <div class="stats">
@@ -270,7 +279,7 @@
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-06a');
+console.log('BUILD_TAG: 2026-12-15a');
 
 // ---------- ③ ロゴ／Castのタップで更新 ----------
 document.getElementById('brand').onclick = loadJobs;
@@ -673,6 +682,51 @@ function timeBounds(){
 }
 
 // 応募文が下書きとしてセット済みか（未応募・応募不可ではない）
+// build 2026-12-15a：自動応募の状態（定時の送信 9:43・12:43・19:43 の結果を一覧のデータから判定する）
+const SEND_SLOTS = [[9,43],[12,43],[19,43]];
+const SLOT_MIN = 75; // 送信の回が終わるまでの目安（分）
+function nowMs(){ return (window.__NOW || Date.now()); }
+function fmtTs(ts){ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }
+function fmtHm(ts){ const d=new Date(ts); return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }
+function slotStarts(days){
+  const out=[]; const base=new Date(nowMs()); base.setHours(0,0,0,0);
+  for(let i=days;i>=-1;i--){ SEND_SLOTS.forEach(function(s){ const d=new Date(base.getTime()-i*86400000); d.setHours(s[0],s[1],0,0); out.push(d.getTime()); }); }
+  return out;
+}
+function isAutoTs(ts){ return slotStarts(30).some(function(t){ return ts>=t && ts<t+SLOT_MIN*60000; }); }
+function fetchedDate(j){
+  const m=String(j.fetchedAt||'').match(/(\d+)\/(\d+)/); if(!m) return null;
+  const n=new Date(nowMs()); let y=n.getFullYear(); const mo=parseInt(m[1],10)-1, da=parseInt(m[2],10);
+  if(mo>n.getMonth()+1) y--; return new Date(y,mo,da).getTime();
+}
+function renderAutoBox(){
+  const box=document.getElementById('auto-box'); if(!box) return;
+  const now=nowMs();
+  const sendable=JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed && !(j.contract); });
+  const starts=slotStarts(3);
+  const done=starts.filter(function(t){ return t+SLOT_MIN*60000<=now; });
+  const next=starts.filter(function(t){ return t>now; })[0];
+  const appsIn=function(t){ return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=t && j.appliedTs<t+SLOT_MIN*60000; }).length; };
+  let last=null, lastN=0;
+  const begun=starts.filter(function(t){ return t<=now; });
+  for(let i=begun.length-1;i>=0;i--){ const n=appsIn(begun[i]); if(n>0){ last=begun[i]; lastN=n; break; } }
+  const today0=new Date(now); today0.setHours(0,0,0,0);
+  const stale=sendable.filter(function(j){ const f=fetchedDate(j); return f!==null && f < today0.getTime()-86400000; }).length;
+  const l1=done[done.length-1], l2=done[done.length-2];
+  const miss1 = l1 && appsIn(l1)===0 && sendable.length>0;
+  const miss2 = miss1 && l2 && appsIn(l2)===0;
+  let cls='ok', st='🟢 自動応募は正常に動いています';
+  if(stale>0 || miss2){ cls='ng'; st='🔴 自動応募が止まっているかもしれません'; }
+  else if(miss1){ cls='warn'; st='🟡 前回の送信で応募がありませんでした'; }
+  let h='<div class="st">'+st+'</div>';
+  h+= last ? '最後の自動送信：'+fmtTs(last)+'（'+lastN+'件応募）' : '最後の自動送信：この3日間の記録なし';
+  h+='<br>次の送信：'+(next?fmtHm(next):'-')+'（セット済み '+sendable.length+'件）';
+  if(stale>0) h+='<br>2日以上前に取り込んだのに送られていない案件が '+stale+'件あります';
+  else if(miss2) h+='<br>直近2回の送信（'+fmtHm(l2)+'・'+fmtHm(l1)+'）で応募が0件です。PCとChromeを確認してください';
+  else if(miss1) h+='<br>'+fmtHm(l1)+'の回で応募が0件でした。次の回で送られれば問題ありません';
+  box.className='auto-box '+cls; box.innerHTML=h;
+}
+
 function isReady(j){
   if(isLogoJob(j) && !j.logo) return false;   // ロゴコンペは画像と提案文がそろってセット済み
   if(j && j.draftSkip) return false;          // build 2026-12-06a：送信を止めている行（要情報・提案停止中など）は全件応募に数えない
@@ -814,8 +868,7 @@ function render(){
   const fr = document.getElementById('fbtn-ready');
   const readyN = JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed; }).length;
   if(fr) fr.textContent = '✅ セット済み ' + readyN;
-  const ab = document.getElementById('applyall-btn');
-  if(ab){ ab.textContent = '🚀 全件応募（' + readyN + '件）'; ab.classList.toggle('empty', readyN===0); }
+  renderAutoBox();
 
   const list = document.getElementById('list');
   if(shown.length===0){ list.innerHTML='<div class="empty">該当する案件はありません</div>'; return; }
@@ -826,6 +879,7 @@ function render(){
     const card = document.createElement('div');
     card.className='card'+(applied?' applied':'')+(!applied && isReady(j)?' ready':'')+(isLogoJob(j)?' logo-card':'');
     const badge = applied ? '<span class="badge done">応募済み</span>' : '<span class="badge todo">未応募</span>';
+    const appliedTag = (applied && j.appliedTs) ? '<div class="applied-tag">'+(isAutoTs(j.appliedTs)?'🤖 自動で応募':'✋ 手動で応募')+'　'+fmtTs(j.appliedTs)+'</div>' : '';
     const clientLine = j.clientName
       ? '<div class="card-client">👤 '+esc(j.clientName)+(j.certified?' <span class="cert-mark">認定</span>':'')+'</div>'
       : '';
@@ -845,7 +899,7 @@ function render(){
     card.innerHTML =
       '<div class="card-top"><span class="platform">'+esc(j.platform)+'</span><span style="display:flex; gap:6px; align-items:center;">'+(applied?'':prioHtml(j))+badge+'</span></div>'+
       '<div class="title">'+esc(j.title)+'</div>'+
-      clientLine+contractTag+draftTag+
+      clientLine+contractTag+draftTag+appliedTag+
       '<div class="meta"><span>💰 '+esc(j.reward||'応相談')+'</span><span>📅 〜'+esc(j.deadline)+'</span><span>'+esc(j.entry||'')+'</span></div>'+
       '<div class="card-foot"><span><span class="genre-tag">'+esc(j.genre)+'</span>'+(isContinuous(j)?'<span class="cont-tag">🔁 継続あり</span>':'')+'</span><button class="hide-btn" data-row="'+j.row+'">非表示</button></div>';
     card.onclick = function(e){
