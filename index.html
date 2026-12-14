@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-15a -->
+<!-- BUILD_TAG: 2026-12-15b -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -26,8 +26,7 @@
   .hrow { display:flex; align-items:center; gap:11px; }
   .logo { width:42px; height:42px; border-radius:11px; flex-shrink:0; display:block; }
   .header h1 { font-size:21px; font-weight:700; letter-spacing:0.02em; line-height:1.2; }
-  .hrow { cursor:pointer; user-select:none; -webkit-user-select:none; }
-  .hrow:active { opacity:0.7; }
+  .hrow { user-select:none; -webkit-user-select:none; }
   .reload { float:right; font-size:14px; color:var(--green); background:none; border:1px solid var(--green); border-radius:8px; padding:5px 12px; cursor:pointer; margin-top:env(safe-area-inset-top); }
 
   .stats { display:flex; gap:7px; padding:10px 12px; background:var(--card); border-bottom:1px solid var(--border); }
@@ -194,7 +193,6 @@
 <body>
   <div class="topbar">
   <div class="header">
-    <button class="reload" onclick="loadJobs()">更新</button>
     <button class="settings-btn" onclick="openSettings()">⚙️</button>
     <div class="hrow" id="brand">
       <img class="logo" src="icon-192.png" alt="Cast">
@@ -279,10 +277,23 @@
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-15a');
+console.log('BUILD_TAG: 2026-12-15b');
 
-// ---------- ③ ロゴ／Castのタップで更新 ----------
-document.getElementById('brand').onclick = loadJobs;
+// build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
+//   ・アプリを開いたとき
+//   ・ほかのアプリから戻ってきたとき（前回の取得から3分以上たっていれば）
+//   ・開いたままの間は10分ごと
+//   詳細シート・設定を開いている間と、応募文の生成中は更新しない（次の機会に回す）
+let lastFetchAt = 0, loadingJobs = false;
+function autoRefresh(){
+  if(document.visibilityState !== 'visible') return;
+  if(document.body.classList.contains('modal-open') || getPending()) return;
+  if(loadingJobs || Date.now() - lastFetchAt < 3*60*1000) return;
+  loadJobs(true);
+}
+document.addEventListener('visibilitychange', autoRefresh);
+window.addEventListener('pageshow', autoRefresh);
+setInterval(function(){ if(Date.now() - lastFetchAt >= 10*60*1000) autoRefresh(); }, 60*1000);
 function setUpdatedAt(){} // ヘッダー表示は廃止（buildタグは最下部に表示）
 
 // ============================================================
@@ -547,7 +558,7 @@ document.querySelectorAll('.sbtn').forEach(function(btn){
   };
 });
 
-function loadJobs(){
+function loadJobs(silent){
   if(!configOk()){
     document.getElementById('list').innerHTML =
       '<div class="config-warn">⚙️ 初期設定が必要です。<br>index.html 内の CONFIG に GASのURL（/exec）と TOKEN を貼ってから、GitHubにアップロードしてください。</div>';
@@ -560,9 +571,9 @@ function loadJobs(){
     const saved = localStorage.getItem('cast_jobs');
     if(saved){
       JOBS = JSON.parse(saved);
-      render();
+      if(!silent) render();
       hadCache = true;
-      showToastMsg('最新を確認中…');
+      if(!silent) showToastMsg('最新を確認中…');
     }
   }catch(e){}
   if(!hadCache){
@@ -570,18 +581,24 @@ function loadJobs(){
   }
 
   // 裏で最新を取得して差し替え
+  loadingJobs = true;
   api('jobs').then(function(data){
+    loadingJobs = false;
     JOBS = (data && data.jobs) || [];
+    lastFetchAt = Date.now();
     try{ localStorage.setItem('cast_jobs', JSON.stringify(JOBS)); }catch(e){}
+    const y = window.scrollY;
     render();
-    if(hadCache) showToastMsg('最新に更新しました');
+    if(silent) window.scrollTo(0, y);   // 自動更新では読んでいた位置を保つ
+    if(hadCache && !silent) showToastMsg('最新に更新しました');
     restorePending();   // 生成中だった案件があれば結果を復元
     restoreOpenSheet(); // 開いていた詳細シートがあれば開き直す
   }).catch(function(e){
+    loadingJobs = false;
     if(!hadCache){
       document.getElementById('list').innerHTML = '<div class="empty">読み込みエラー：'+esc(String(e.message||e))+'</div>';
     }else{
-      showToastMsg('更新に失敗（前回のデータを表示中）');
+      if(!silent) showToastMsg('更新に失敗（前回のデータを表示中）');
       restorePending();
       restoreOpenSheet();
     }
@@ -682,7 +699,7 @@ function timeBounds(){
 }
 
 // 応募文が下書きとしてセット済みか（未応募・応募不可ではない）
-// build 2026-12-15a：自動応募の状態（定時の送信 9:43・12:43・19:43 の結果を一覧のデータから判定する）
+// build 2026-12-15b：自動応募の状態（定時の送信 9:43・12:43・19:43 の結果を一覧のデータから判定する）
 const SEND_SLOTS = [[9,43],[12,43],[19,43]];
 const SLOT_MIN = 75; // 送信の回が終わるまでの目安（分）
 function nowMs(){ return (window.__NOW || Date.now()); }
