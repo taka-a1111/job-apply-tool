@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-15b -->
+<!-- BUILD_TAG: 2026-12-15c -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -19,31 +19,50 @@
     --bg:#121417; --card:#1c2026; --text:#e8eaed; --muted:#9aa3b0; --border:#2c323b;
     --amber:#e6bd5c; --amber-soft:rgba(230,189,92,.14);
   }
-  body { font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif; background:var(--bg); color:var(--text); padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",Meiryo,sans-serif; background:var(--bg); color:var(--text); padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
 
-  .topbar { position:sticky; top:0; z-index:10; background:var(--bg); }
-  .header { background:var(--card); padding:calc(14px + env(safe-area-inset-top)) 16px 12px; border-bottom:1px solid var(--border); }
-  .hrow { display:flex; align-items:center; gap:11px; }
-  .logo { width:42px; height:42px; border-radius:11px; flex-shrink:0; display:block; }
-  .header h1 { font-size:21px; font-weight:700; letter-spacing:0.02em; line-height:1.2; }
-  .hrow { user-select:none; -webkit-user-select:none; }
-  .reload { float:right; font-size:14px; color:var(--green); background:none; border:1px solid var(--green); border-radius:8px; padding:5px 12px; cursor:pointer; margin-top:env(safe-area-inset-top); }
+  /* build 2026-12-15c：画面上部を作り直し。固定するのはヘッダーとタブだけ（自動応募の予定と絞り込みは一緒に流れる） */
+  .header { position:sticky; top:0; z-index:12; background:var(--card); padding:calc(8px + env(safe-area-inset-top)) 12px 8px 14px; display:flex; align-items:center; gap:8px; user-select:none; -webkit-user-select:none; }
+  .logo { width:32px; height:32px; border-radius:9px; flex-shrink:0; display:block; }
+  .header h1 { font-size:19px; font-weight:700; letter-spacing:0.02em; line-height:1.2; flex:1; min-width:0; }
+  .proj-btn { display:inline-flex; align-items:center; gap:7px; height:44px; padding:0 14px 0 8px; border-radius:22px; border:1px solid rgba(217,119,87,.6); background:rgba(217,119,87,.14); color:#f6d3c5; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; }
+  .proj-btn .mk { width:26px; height:26px; border-radius:50%; background:#D97757; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .proj-btn:active { background:rgba(217,119,87,.3); }
+  .settings-btn { width:44px; height:44px; border-radius:22px; border:1px solid var(--border); background:none; color:var(--muted); display:inline-flex; align-items:center; justify-content:center; padding:0; cursor:pointer; flex-shrink:0; }
+  .settings-btn:active { background:#22262c; }
 
-  .stats { display:flex; gap:7px; padding:10px 12px; background:var(--card); border-bottom:1px solid var(--border); }
-  .stat { flex:1; text-align:center; background:var(--bg); border-radius:10px; padding:8px 4px; border:1px solid transparent; cursor:pointer; }
-  .stat.active { border-color:var(--green); }
-  .stat .num { font-size:26px; font-weight:600; }
-  .stat .lbl { font-size:12px; color:var(--muted); margin-top:1px; }
+  .auto { background:var(--card); padding:6px 14px 14px; }
+  .auto-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+  .auto-ttl { font-size:14px; font-weight:700; }
+  .auto-st { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; }
+  .auto-st::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .auto-st.ok { color:var(--green-dark); } .auto-st.warn { color:var(--amber); } .auto-st.ng { color:#ff8a8a; } .auto-st.wait { color:var(--muted); }
+  .slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .slot { background:var(--bg); border:1.5px solid transparent; border-radius:12px; padding:8px 4px 9px; text-align:center; }
+  .slot .nm { font-size:13px; color:var(--muted); font-weight:700; }
+  .slot .tm { font-size:23px; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums; }
+  .slot .rs { font-size:12.5px; color:var(--muted); line-height:1.4; margin-top:1px; }
+  .slot.past .tm { color:var(--muted); }
+  .slot.sent .rs { color:var(--green-dark); font-weight:700; }
+  .slot.next { border-color:var(--green); background:var(--green-soft); }
+  .slot.next .nm, .slot.next .rs { color:#c9f2d8; font-weight:700; }
+  .auto-note { font-size:13px; line-height:1.6; margin-top:10px; padding:9px 12px; border-radius:10px; }
+  .auto-note.warn { background:var(--amber-soft); color:#f1e2bd; }
+  .auto-note.ng { background:rgba(240,80,80,.15); color:#f8d0d0; }
+  .auto-note a { display:inline-block; color:#fff; font-weight:700; padding:8px 0 4px; }
+  .auto-sub { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; font-size:13px; line-height:1.6; margin-top:10px; color:var(--muted); }
+  .auto-sub b { color:var(--text); font-weight:500; font-variant-numeric:tabular-nums; }
 
-  .filters { display:flex; gap:6px; padding:10px 14px; background:var(--card); border-bottom:1px solid var(--border); overflow-x:auto; }
-  .fbtn { white-space:nowrap; font-size:14px; padding:9px 14px; border-radius:8px; border:1px solid var(--border); background:#15181d; color:#c9d1d9; cursor:pointer; }
-  .fbtn:active { background:#22262c; }
-
-  .sortbar { display:flex; align-items:center; gap:8px; padding:8px 14px; background:var(--card); border-bottom:1px solid var(--border); }
-  .sort-label { font-size:12px; color:var(--muted); flex-shrink:0; }
-  .sbtn { font-size:13px; padding:7px 13px; border-radius:8px; border:1px solid var(--border); background:#15181d; color:#c9d1d9; cursor:pointer; white-space:nowrap; }
-  .sbtn.active { background:var(--green); border-color:var(--green); color:#04310f; font-weight:600; }
-  .fbtn.active { background:var(--green); border-color:var(--green); color:#04310f; font-weight:600; }
+  .tabs { position:sticky; top:var(--head-h,60px); z-index:11; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:var(--card); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+  .tab { min-height:52px; background:none; border:none; border-bottom:3px solid transparent; color:var(--muted); font-family:inherit; font-size:12.5px; padding:5px 2px 3px; cursor:pointer; line-height:1.3; }
+  .tab .n { display:block; font-size:18px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; }
+  .tab.active { border-bottom-color:var(--green); color:var(--green-dark); font-weight:700; }
+  .tab.active .n { color:var(--green-dark); }
+  .refine { display:flex; gap:8px; padding:10px 14px 0; }
+  .refine select { flex:1 1 0; min-width:0; height:44px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); font-family:inherit; font-size:14px; padding:0 10px; }
+  .refine select.on { border-color:var(--green); color:var(--green-dark); font-weight:700; }
+  .refine [hidden] { display:none; }
+  button:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid #8ec5ff; outline-offset:2px; }
 
   .list { padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
   .loading,.empty { text-align:center; color:var(--muted); font-size:15px; padding:40px 20px; }
@@ -160,7 +179,6 @@
   .prio-low { background:#4a525c; color:#c9d1d9; }
 
   /* ③ 検索設定画面 */
-  .settings-btn { float:right; font-size:16px; color:var(--muted); background:none; border:1px solid var(--border); border-radius:8px; padding:4px 11px; cursor:pointer; margin-top:env(safe-area-inset-top); margin-right:8px; }
   .set-section { margin-bottom:18px; }
   .set-title { font-size:15px; font-weight:600; margin-bottom:4px; }
   .set-desc { font-size:12.5px; color:var(--muted); line-height:1.6; margin-bottom:10px; }
@@ -174,61 +192,50 @@
   .kw-del { background:transparent; color:#e88; border:1px solid #6a3a3a; border-radius:8px; padding:5px 12px; font-size:12.5px; cursor:pointer; font-family:inherit; }
   .kw-add { width:100%; background:transparent; color:var(--green); border:1px dashed var(--green); border-radius:10px; padding:11px; font-size:14px; cursor:pointer; font-family:inherit; margin-top:2px; }
   .set-save-row { display:flex; gap:8px; margin-top:16px; }
-  .applyall-wrap { padding:10px 12px 0; background:var(--card); }
-  .auto-box { border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.6; border:1px solid; }
-  .auto-box .st { font-size:15px; font-weight:700; margin-bottom:2px; }
-  .auto-box.ok { background:rgba(6,199,85,.10); border-color:rgba(6,199,85,.55); color:#cfe9d8; }
-  .auto-box.ok .st { color:#3ddc84; }
-  .auto-box.warn { background:var(--amber-soft); border-color:var(--amber); color:#f1e2bd; }
-  .auto-box.warn .st { color:var(--amber); }
-  .auto-box.ng { background:rgba(240,80,80,.13); border-color:#e06060; color:#f3caca; }
-  .auto-box.ng .st { color:#ff7a7a; }
   .applied-tag { font-size:12.5px; color:#8fd6a8; margin-top:6px; }
-  .applyall-btn { width:100%; font-family:inherit; font-size:16px; font-weight:700; color:#04310f; background:var(--green); border:none; border-radius:10px; padding:12px; cursor:pointer; }
-  .applyall-btn:active { opacity:0.8; }
-  .applyall-btn.empty { background:#22262c; color:var(--muted); font-weight:600; }
   .set-note { font-size:12px; color:var(--muted); line-height:1.6; margin-top:12px; }
 </style>
 </head>
 <body>
-  <div class="topbar">
-  <div class="header">
-    <button class="settings-btn" onclick="openSettings()">⚙️</button>
-    <div class="hrow" id="brand">
-      <img class="logo" src="icon-192.png" alt="Cast">
-      <h1>Cast</h1>
-    </div>
-  </div>
+  <header class="header" id="head">
+    <img class="logo" src="icon-192.png" alt="">
+    <h1>Cast</h1>
+    <button class="proj-btn" type="button" onclick="openCastProject()" aria-label="ClaudeのCastプロジェクトを開く">
+      <span class="mk"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6a2.4 2.4 0 0 0 1.5 1.5L21 12l-5.6 1.9a2.4 2.4 0 0 0-1.5 1.5L12 21l-1.9-5.6a2.4 2.4 0 0 0-1.5-1.5L3 12l5.6-1.9a2.4 2.4 0 0 0 1.5-1.5z"/></svg></span>プロジェクト
+    </button>
+    <button class="settings-btn" type="button" onclick="openSettings()" aria-label="検索設定を開く">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
+    </button>
+  </header>
 
-  <div class="applyall-wrap">
-    <div class="auto-box ok" id="auto-box"><div class="st">自動応募の状態を確認中…</div></div>
-  </div>
+  <section class="auto" id="auto-box" aria-label="自動応募の予定"></section>
 
-  <div class="stats">
-    <div class="stat" data-sf="all"><div class="num" id="s-total">-</div><div class="lbl">全案件</div></div>
-    <div class="stat active" data-sf="todo"><div class="num" id="s-todo">-</div><div class="lbl">未応募</div></div>
-    <div class="stat" data-sf="week"><div class="num" id="s-week">-</div><div class="lbl">今週</div></div>
-    <div class="stat" data-sf="today"><div class="num" id="s-today">-</div><div class="lbl">今日</div></div>
-  </div>
+  <nav class="tabs" id="tabs" aria-label="案件の状態">
+    <button class="tab active" type="button" data-f="todo"><span class="n" id="n-todo">-</span>未応募</button>
+    <button class="tab" type="button" data-f="ready"><span class="n" id="n-ready">-</span>セット済み</button>
+    <button class="tab" type="button" data-f="done"><span class="n" id="n-done">-</span>応募済み</button>
+    <button class="tab" type="button" data-f="all"><span class="n" id="n-all">-</span>すべて</button>
+  </nav>
 
-  <div class="filters" id="filters">
-    <button class="fbtn" data-f="all">すべて</button>
-    <button class="fbtn active" data-f="todo">未応募</button>
-    <button class="fbtn" data-f="ready" id="fbtn-ready">✅ セット済み</button>
-    <button class="fbtn" data-f="done">応募済み</button>
-    <button class="fbtn" data-g="ライティング">ライティング</button>
-    <button class="fbtn" data-g="HP制作">HP制作</button>
-    <button class="fbtn" data-g="GAS・自動化">GAS</button>
-    <button class="fbtn" data-g="SEOコンサル">SEO</button>
-    <button class="fbtn" data-g="AI活用">AI活用</button>
-    <button class="fbtn" data-g="ロゴコンペ">🎨 ロゴ</button>
-  </div>
-
-  <div class="sortbar">
-    <span class="sort-label">並び順</span>
-    <button class="sbtn active" data-sort="prio">🔥 重要度順</button>
-    <button class="sbtn" data-sort="new">🕐 新着順</button>
-  </div>
+  <div class="refine">
+    <select id="sel-genre" aria-label="ジャンルで絞り込む">
+      <option value="">全ジャンル</option>
+      <option value="ライティング">ライティング</option>
+      <option value="HP制作">HP制作</option>
+      <option value="GAS・自動化">GAS・自動化</option>
+      <option value="SEOコンサル">SEO</option>
+      <option value="AI活用">AI活用</option>
+      <option value="ロゴコンペ">ロゴ</option>
+    </select>
+    <select id="sel-sort" aria-label="並び順">
+      <option value="prio">重要度順</option>
+      <option value="new">新着順</option>
+    </select>
+    <select id="sel-when" aria-label="応募した時期" hidden>
+      <option value="done">期間：全部</option>
+      <option value="today">今日の応募</option>
+      <option value="week">今週の応募</option>
+    </select>
   </div>
 
   <div class="list" id="list"><div class="loading">案件を読み込み中…</div></div>
@@ -272,19 +279,19 @@
     </div>
   </div>
 
-  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-11-06a</div>
+  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-15c</div>
 
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-15b');
+console.log('BUILD_TAG: 2026-12-15c');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
 //   ・ほかのアプリから戻ってきたとき（前回の取得から3分以上たっていれば）
 //   ・開いたままの間は10分ごと
 //   詳細シート・設定を開いている間と、応募文の生成中は更新しない（次の機会に回す）
-let lastFetchAt = 0, loadingJobs = false;
+let lastFetchAt = 0, loadingJobs = false, fetchFailed = false;
 function autoRefresh(){
   if(document.visibilityState !== 'visible') return;
   if(document.body.classList.contains('modal-open') || getPending()) return;
@@ -549,14 +556,10 @@ let filterStatus = 'todo';
 let filterGenre = null;
 let sortMode = 'prio'; // 'prio'=重要度順 / 'new'=新着順
 
-document.querySelectorAll('.sbtn').forEach(function(btn){
-  btn.onclick = function(){
-    document.querySelectorAll('.sbtn').forEach(function(b){ b.classList.remove('active'); });
-    btn.classList.add('active');
-    sortMode = btn.dataset.sort;
-    render();
-  };
-});
+document.getElementById('sel-sort').onchange = function(){ sortMode = this.value; render(); };
+// タブを固定する位置をヘッダーの高さに合わせる（ノッチの余白も含む）
+function fitHead(){ document.documentElement.style.setProperty('--head-h', document.getElementById('head').offsetHeight + 'px'); }
+fitHead(); window.addEventListener('resize', fitHead);
 
 function loadJobs(silent){
   if(!configOk()){
@@ -582,8 +585,8 @@ function loadJobs(silent){
 
   // 裏で最新を取得して差し替え
   loadingJobs = true;
-  api('jobs').then(function(data){
-    loadingJobs = false;
+  apiRetry('jobs', {}, 0, 2).then(function(data){
+    loadingJobs = false; fetchFailed = false;
     JOBS = (data && data.jobs) || [];
     lastFetchAt = Date.now();
     try{ localStorage.setItem('cast_jobs', JSON.stringify(JOBS)); }catch(e){}
@@ -594,7 +597,8 @@ function loadJobs(silent){
     restorePending();   // 生成中だった案件があれば結果を復元
     restoreOpenSheet(); // 開いていた詳細シートがあれば開き直す
   }).catch(function(e){
-    loadingJobs = false;
+    loadingJobs = false; fetchFailed = true;
+    renderAutoBox();
     if(!hadCache){
       document.getElementById('list').innerHTML = '<div class="empty">読み込みエラー：'+esc(String(e.message||e))+'</div>';
     }else{
@@ -699,15 +703,19 @@ function timeBounds(){
 }
 
 // 応募文が下書きとしてセット済みか（未応募・応募不可ではない）
-// build 2026-12-15b：自動応募の状態（定時の送信 9:43・12:43・19:43 の結果を一覧のデータから判定する）
-const SEND_SLOTS = [[9,43],[12,43],[19,43]];
+// build 2026-12-15c：自動応募の予定と結果（朝・昼・夜）
+// 時刻はClaudeの予定タスクと同じ値を手で入れている。予定タスクの時刻を変えたら、ここと SLOTS_FROM も直す
+//   送信：「Cast 応募の自動送信」／作成：「Cast応募文の自動作成（朝）」「（昼・夜）」
+const SEND_SLOTS = [['朝',9,43],['昼',12,43],['夜',19,43]];
+const DRAFT_TIMES = ['6:44','12:07','19:07'];
+const SLOTS_FROM = new Date(2026,11,14,21,20).getTime();   // この時刻表になった日時。これより前の回は「止まっている」の判定に使わない
 const SLOT_MIN = 75; // 送信の回が終わるまでの目安（分）
 function nowMs(){ return (window.__NOW || Date.now()); }
 function fmtTs(ts){ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }
 function fmtHm(ts){ const d=new Date(ts); return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }
 function slotStarts(days){
   const out=[]; const base=new Date(nowMs()); base.setHours(0,0,0,0);
-  for(let i=days;i>=-1;i--){ SEND_SLOTS.forEach(function(s){ const d=new Date(base.getTime()-i*86400000); d.setHours(s[0],s[1],0,0); out.push(d.getTime()); }); }
+  for(let i=days;i>=-1;i--){ SEND_SLOTS.forEach(function(s){ const d=new Date(base.getTime()-i*86400000); d.setHours(s[1],s[2],0,0); out.push(d.getTime()); }); }
   return out;
 }
 function isAutoTs(ts){ return slotStarts(30).some(function(t){ return ts>=t && ts<t+SLOT_MIN*60000; }); }
@@ -718,31 +726,55 @@ function fetchedDate(j){
 }
 function renderAutoBox(){
   const box=document.getElementById('auto-box'); if(!box) return;
-  const now=nowMs();
+  const now=nowMs(), len=SLOT_MIN*60000;
   const sendable=JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed && !(j.contract); });
+  const appsIn=function(t){ return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=t && j.appliedTs<t+len; }).length; };
   const starts=slotStarts(3);
-  const done=starts.filter(function(t){ return t+SLOT_MIN*60000<=now; });
   const next=starts.filter(function(t){ return t>now; })[0];
-  const appsIn=function(t){ return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=t && j.appliedTs<t+SLOT_MIN*60000; }).length; };
-  let last=null, lastN=0;
-  const begun=starts.filter(function(t){ return t<=now; });
-  for(let i=begun.length-1;i>=0;i--){ const n=appsIn(begun[i]); if(n>0){ last=begun[i]; lastN=n; break; } }
+  const done=starts.filter(function(t){ return t>=SLOTS_FROM && t+len<=now; });
   const today0=new Date(now); today0.setHours(0,0,0,0);
   const stale=sendable.filter(function(j){ const f=fetchedDate(j); return f!==null && f < today0.getTime()-86400000; }).length;
   const l1=done[done.length-1], l2=done[done.length-2];
-  const miss1 = l1 && appsIn(l1)===0 && sendable.length>0;
-  const miss2 = miss1 && l2 && appsIn(l2)===0;
-  let cls='ok', st='🟢 自動応募は正常に動いています';
-  if(stale>0 || miss2){ cls='ng'; st='🔴 自動応募が止まっているかもしれません'; }
-  else if(miss1){ cls='warn'; st='🟡 前回の送信で応募がありませんでした'; }
-  let h='<div class="st">'+st+'</div>';
-  h+= last ? '最後の自動送信：'+fmtTs(last)+'（'+lastN+'件応募）' : '最後の自動送信：この3日間の記録なし';
-  h+='<br>次の送信：'+(next?fmtHm(next):'-')+'（セット済み '+sendable.length+'件）';
-  if(stale>0) h+='<br>2日以上前に取り込んだのに送られていない案件が '+stale+'件あります';
-  else if(miss2) h+='<br>直近2回の送信（'+fmtHm(l2)+'・'+fmtHm(l1)+'）で応募が0件です。PCとChromeを確認してください';
-  else if(miss1) h+='<br>'+fmtHm(l1)+'の回で応募が0件でした。次の回で送られれば問題ありません';
-  box.className='auto-box '+cls; box.innerHTML=h;
+  const miss1 = !!l1 && appsIn(l1)===0 && sendable.length>0;
+  const miss2 = miss1 && !!l2 && appsIn(l2)===0;
+
+  // 右上の状態と、問題があるときだけ出す説明
+  let cls='ok', st='正常', note='';
+  if(fetchFailed){
+    cls='ng'; st='データを取得できません';
+    note='最新の案件を取得できませんでした。電波に問題がなければ、Googleの許可が切れて自動応募も止まっている可能性があります。<br><a href="'+CONFIG.GAS_URL+'" target="_blank" rel="noopener">許可の画面を開く</a>';
+  } else if(!lastFetchAt && !JOBS.length){ cls='wait'; st='確認中'; }
+  else if(stale>0 || miss2){
+    cls='ng'; st='止まっている可能性';
+    note = miss2 ? '直近2回（'+fmtHm(l2)+'・'+fmtHm(l1)+'）の応募が0件です。PCとChromeが開いているか確認してください。'
+                 : '2日以上前に取り込んだのに、送られていない案件が'+stale+'件あります。';
+  } else if(miss1){
+    cls='warn'; st='前回は応募なし';
+    note=fmtHm(l1)+'の回は応募が0件でした。次の回で送られれば問題ありません。';
+  }
+
+  let h='<div class="auto-head"><span class="auto-ttl">自動送信の予定</span><span class="auto-st '+cls+'">'+st+'</span></div><div class="slots">';
+  SEND_SLOTS.forEach(function(s){
+    const d=new Date(today0.getTime()); d.setHours(s[1],s[2],0,0); const t=d.getTime();
+    const n=appsIn(t); let c='', r='このあと';
+    if(t===next){ c='next'; r=JOBS.length ? '次に送信 '+sendable.length+'件' : '次に送信'; }
+    else if(t<=now && n>0){ c='past sent'; r=n+'件 応募'; }
+    else if(t<=now && now<t+len){ c=''; r='送信中'; }
+    else if(t<=now){ c='past'; r=(fetchFailed || !JOBS.length) ? '確認できず' : '応募なし'; }
+    h+='<div class="slot '+c+'"><div class="nm">'+s[0]+'</div><div class="tm">'+s[1]+':'+String(s[2]).padStart(2,'0')+'</div><div class="rs">'+r+'</div></div>';
+  });
+  h+='</div>';
+  if(note) h+='<div class="auto-note '+cls+'">'+note+'</div>';
+  const tb={ d:today0.getTime(), w:today0.getTime()-((today0.getDay()+6)%7)*86400000 };
+  const cnt=function(from){ return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=from; }).length; };
+  h+='<div class="auto-sub">';
+  if(next && next>=today0.getTime()+86400000) h+='<span>次の送信</span><b>明日 '+fmtHm(next)+(JOBS.length ? '（'+sendable.length+'件）' : '')+'</b>';
+  h+='<span>応募文の作成</span><b>'+DRAFT_TIMES.join('・')+'</b>';
+  if(JOBS.length) h+='<span>応募した数</span><b>今日 '+cnt(tb.d)+'件・今週 '+cnt(tb.w)+'件</b>';
+  h+='</div>';
+  box.innerHTML=h;
 }
+setInterval(function(){ if(document.visibilityState==='visible') renderAutoBox(); }, 60*1000);   // 時刻が進んだら「次」の印も進める
 
 function isReady(j){
   if(isLogoJob(j) && !j.logo) return false;   // ロゴコンペは画像と提案文がそろってセット済み
@@ -784,7 +816,7 @@ function logoCardHtml(j, applied){
     if(j.logo && j.body && j.draftSkip) h += '<div class="logo-tag">🎨 ロゴと提案文は作成済み（送信は保留中）</div>';
     else if(j.logo && j.body) h += '<div class="logo-tag">🎨 ロゴと提案文セット済み（画像を確認してから送信）</div>';
     else if(j.logo) h += '<div class="logo-tag">🎨 ロゴ作成済み・提案文なし</div>';
-    else if(!j.draftSkip) h += '<div class="logo-tag">🎨 ロゴ未作成（定時の作成で作ります）</div>';
+    else if(!j.draftSkip) h += '<div class="logo-tag">🎨 ロゴ未作成（プロジェクトで「ロゴを作って」と送ると作ります）</div>';
   }
   if(j.logo) h += '<div class="logo-thumb" data-logo-row="'+j.row+'">画像を読み込み中…</div>';
   if(!applied && j.price) h += '<div class="price-tag">💴 報酬：'+esc(j.price)+'</div>';
@@ -802,7 +834,7 @@ function logoSheetHtml(job){
       + '</div>';
     if(job.logo.at) h += '<div class="check-tag">作成：'+esc(job.logo.at)+'</div>';
   } else {
-    h += '<div class="logo-tag">🎨 ロゴはまだ作成されていません。定時の作成（平日 7:47・11:47・16:47）で作ります。</div>';
+    h += '<div class="logo-tag">🎨 ロゴはまだ作成されていません。プロジェクトで「ロゴを作って」と送ると作ります。</div>';
   }
   if(job.price) h += '<div class="price-box">💴 コンペの報酬：<b>'+esc(job.price)+'</b></div>';
   if(job.logoCheck) h += '<div class="check-tag">🔎 商標照合：'+esc(job.logoCheck)+'</div>';
@@ -846,17 +878,12 @@ function render(){
   const visible = JOBS.filter(function(j){ return !j.closed; });
   // 全案件・未応募のカウントは期限切れを含めない
   const active = visible.filter(function(j){ return !isExpired(j); });
-  const total = active.length;
   const todo = active.filter(function(j){ return j.status!=='応募済み'; }).length;
-  // 今日・今週の応募数（応募日時ベース。週は月曜0時でリセット）
-  const applied = JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs; });
-  const week = applied.filter(function(j){ return j.appliedTs >= tb.weekStart; }).length;
-  const today = applied.filter(function(j){ return j.appliedTs >= tb.todayStart; }).length;
-
-  document.getElementById('s-total').textContent = total;
-  document.getElementById('s-todo').textContent = todo;
-  document.getElementById('s-week').textContent = week;
-  document.getElementById('s-today').textContent = today;
+  const setN = function(id, n){ document.getElementById(id).textContent = n; };
+  setN('n-todo', todo);
+  setN('n-ready', active.filter(isReady).length);
+  setN('n-done', visible.filter(function(j){ return j.status==='応募済み'; }).length);
+  setN('n-all', active.length);
 
   let shown = visible.slice();
   if(filterStatus==='all') shown = shown.filter(function(j){return !isExpired(j);});
@@ -881,10 +908,6 @@ function render(){
       return 0;
     });
   }
-  // フィルタボタンに件数を表示
-  const fr = document.getElementById('fbtn-ready');
-  const readyN = JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed; }).length;
-  if(fr) fr.textContent = '✅ セット済み ' + readyN;
   renderAutoBox();
 
   const list = document.getElementById('list');
@@ -933,35 +956,30 @@ function render(){
   schedulePrefetch(shown);
 }
 
+// f：todo／ready／done／all と、応募済みの中の today／week
 function setStatusFilter(f){
   filterStatus = f;
-  document.querySelectorAll('.fbtn[data-f]').forEach(function(b){
-    b.classList.toggle('active', b.dataset.f===f);
+  const tab = (f==='today' || f==='week') ? 'done' : f;
+  document.querySelectorAll('.tab').forEach(function(b){
+    const on = b.dataset.f===tab;
+    b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
   });
-  document.querySelectorAll('.stat').forEach(function(s){
-    s.classList.toggle('active', s.dataset.sf===f);
-  });
+  const when = document.getElementById('sel-when'), sort = document.getElementById('sel-sort');
+  when.hidden = tab!=='done'; sort.hidden = !(tab==='todo' || tab==='all');   // 並び順が効くのは未応募とすべてだけ
+  if(tab==='done') when.value = f; 
+  when.classList.toggle('on', f==='today' || f==='week');
   render();
 }
-document.querySelectorAll('.stat').forEach(function(s){
-  s.onclick = function(){ setStatusFilter(s.dataset.sf); };
-});
-
-document.querySelectorAll('.fbtn').forEach(function(btn){
-  btn.onclick = function(){
-    if(btn.dataset.f){
-      setStatusFilter(btn.dataset.f);
-      return;
-    } else if(btn.dataset.g){
-      if(filterGenre===btn.dataset.g){ filterGenre=null; btn.classList.remove('active'); }
-      else {
-        document.querySelectorAll('.fbtn[data-g]').forEach(function(b){b.classList.remove('active');});
-        btn.classList.add('active'); filterGenre=btn.dataset.g;
-      }
-    }
-    render();
+document.querySelectorAll('.tab').forEach(function(b){
+  b.onclick = function(){
+    setStatusFilter(b.dataset.f);
+    // 下まで読んでいたときは、一覧の先頭に戻す
+    const top = document.querySelector('.refine').offsetTop - document.getElementById('head').offsetHeight - document.getElementById('tabs').offsetHeight;
+    if(window.scrollY > top) window.scrollTo(0, top);
   };
 });
+document.getElementById('sel-when').onchange = function(){ setStatusFilter(this.value); };
+document.getElementById('sel-genre').onchange = function(){ filterGenre = this.value || null; this.classList.toggle('on', !!filterGenre); render(); };
 
 const overlay = document.getElementById('overlay');
 let currentJob = null;
@@ -1349,19 +1367,15 @@ document.querySelectorAll('.reason-item').forEach(function(btn){
   };
 });
 
-// ---------- 全件応募：「全件応募して」をコピーし、Castプロジェクトの新規チャットを開く ----------
+// ---------- build 2026-12-15c：ClaudeのCastプロジェクトを開く（Helmのヘッダーのボタンと同じ動き。AndroidはClaudeアプリで開く） ----------
 const CAST_PROJECT_URL = 'https://claude.ai/project/019e92dc-656e-7345-86b8-8f19b84eff33';
-function applyAll(){
-  const text = '全件応募して';
-  // コピーとページを開く操作は、タップの直後に同期で行う（iPhoneで止められないように）
-  try{
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).catch(function(){ fallbackCopy(text); });
-    } else { fallbackCopy(text); }
-  }catch(e){ fallbackCopy(text); }
-  setTimeout(function(){ showToastMsg('「全件応募して」をコピーしました'); }, 60);
-  const w = window.open(CAST_PROJECT_URL, '_blank');
-  if(!w) location.href = CAST_PROJECT_URL;
+function openCastProject(){
+  if(/Android/i.test(navigator.userAgent||'')){
+    const u = new URL(CAST_PROJECT_URL);
+    location.href = 'intent://'+u.hostname+u.pathname+'#Intent;scheme=https;package=com.anthropic.claude;S.browser_fallback_url='+encodeURIComponent(CAST_PROJECT_URL)+';end';
+  } else {
+    window.open(CAST_PROJECT_URL, '_blank', 'noopener');
+  }
 }
 
 function copyText(text){
