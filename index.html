@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-15c -->
+<!-- BUILD_TAG: 2026-12-15d -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -33,25 +33,32 @@
 
   .auto { background:var(--card); padding:6px 14px 14px; }
   .auto-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
-  .auto-ttl { font-size:14px; font-weight:700; }
-  .auto-st { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; }
+  .auto-ttl { font-size:16px; font-weight:700; }
+  .auto-st { display:inline-flex; align-items:center; gap:6px; font-size:15px; font-weight:700; }
   .auto-st::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
   .auto-st.ok { color:var(--green-dark); } .auto-st.warn { color:var(--amber); } .auto-st.ng { color:#ff8a8a; } .auto-st.wait { color:var(--muted); }
   .slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
   .slot { background:var(--bg); border:1.5px solid transparent; border-radius:12px; padding:8px 4px 9px; text-align:center; }
-  .slot .nm { font-size:13px; color:var(--muted); font-weight:700; }
+  .slot .nm { font-size:15px; color:var(--muted); font-weight:700; }
   .slot .tm { font-size:23px; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums; }
-  .slot .rs { font-size:12.5px; color:var(--muted); line-height:1.4; margin-top:1px; }
+  .slot .rs { font-size:14.5px; color:var(--muted); line-height:1.4; margin-top:1px; }
   .slot.past .tm { color:var(--muted); }
   .slot.sent .rs { color:var(--green-dark); font-weight:700; }
   .slot.next { border-color:var(--green); background:var(--green-soft); }
   .slot.next .nm, .slot.next .rs { color:#c9f2d8; font-weight:700; }
-  .auto-note { font-size:13px; line-height:1.6; margin-top:10px; padding:9px 12px; border-radius:10px; }
+  .auto-note { font-size:15px; line-height:1.6; margin-top:10px; padding:9px 12px; border-radius:10px; }
   .auto-note.warn { background:var(--amber-soft); color:#f1e2bd; }
   .auto-note.ng { background:rgba(240,80,80,.15); color:#f8d0d0; }
   .auto-note a { display:inline-block; color:#fff; font-weight:700; padding:8px 0 4px; }
-  .auto-sub { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; font-size:13px; line-height:1.6; margin-top:10px; color:var(--muted); }
+  .auto-sub { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; font-size:15px; line-height:1.6; margin-top:10px; color:var(--muted); }
   .auto-sub b { color:var(--text); font-weight:500; font-variant-numeric:tabular-nums; }
+  /* build 2026-12-15d：応募した数を大きく表示（毎週の確認用） */
+  .counts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
+  .count { background:var(--bg); border-radius:12px; padding:10px 12px 12px; text-align:center; }
+  .count .lb { font-size:16px; font-weight:700; color:var(--text); line-height:1.4; }
+  .count .dt { font-size:14px; color:var(--muted); line-height:1.3; }
+  .count .num { font-size:44px; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums; color:var(--green-dark); }
+  .count .num small { font-size:18px; margin-left:3px; color:var(--text); }
 
   .tabs { position:sticky; top:var(--head-h,60px); z-index:11; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:var(--card); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
   .tab { min-height:52px; background:none; border:none; border-bottom:3px solid transparent; color:var(--muted); font-family:inherit; font-size:12.5px; padding:5px 2px 3px; cursor:pointer; line-height:1.3; }
@@ -284,7 +291,7 @@
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-15c');
+console.log('BUILD_TAG: 2026-12-15d');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
@@ -770,8 +777,12 @@ function renderAutoBox(){
   h+='<div class="auto-sub">';
   if(next && next>=today0.getTime()+86400000) h+='<span>次の送信</span><b>明日 '+fmtHm(next)+(JOBS.length ? '（'+sendable.length+'件）' : '')+'</b>';
   h+='<span>応募文の作成</span><b>'+DRAFT_TIMES.join('・')+'</b>';
-  if(JOBS.length) h+='<span>応募した数</span><b>今日 '+cnt(tb.d)+'件・今週 '+cnt(tb.w)+'件</b>';
   h+='</div>';
+  if(JOBS.length){
+    const md=function(ts){ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate(); };
+    h+='<div class="counts"><div class="count"><div class="lb">今日の応募</div><div class="dt">'+md(tb.d)+'</div><div class="num">'+cnt(tb.d)+'<small>件</small></div></div>'
+      +'<div class="count"><div class="lb">今週の応募</div><div class="dt">'+md(tb.w)+'（月）から</div><div class="num">'+cnt(tb.w)+'<small>件</small></div></div></div>';
+  }
   box.innerHTML=h;
 }
 setInterval(function(){ if(document.visibilityState==='visible') renderAutoBox(); }, 60*1000);   // 時刻が進んだら「次」の印も進める
