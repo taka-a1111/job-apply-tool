@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-15d -->
+<!-- BUILD_TAG: 2026-12-17a -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -59,6 +59,22 @@
   .count .dt { font-size:14px; color:var(--muted); line-height:1.3; }
   .count .num { font-size:44px; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums; color:var(--green-dark); }
   .count .num small { font-size:18px; margin-left:3px; color:var(--text); }
+
+  /* build 2026-12-17a：回ごと・今日・今週の数字をタップすると、応募した案件の一覧を出す */
+  button.slot, button.count { font-family:inherit; color:var(--text); width:100%; cursor:pointer; display:block; }
+  button.count { border:1.5px solid transparent; }
+  button.slot:active, button.count:active { background:#22262c; }
+  button.slot > span, button.count > span { display:block; }
+  .count .more { font-size:14px; color:var(--muted); line-height:1.4; margin-top:2px; }
+  .al-sum { font-size:15px; color:var(--muted); line-height:1.6; margin-bottom:10px; }
+  .al-day { font-size:15px; font-weight:700; margin:16px 0 8px; }
+  .al-day:first-of-type { margin-top:4px; }
+  .al-item { display:block; width:100%; text-align:left; font-family:inherit; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:11px 13px; margin-bottom:8px; cursor:pointer; }
+  .al-item:active { background:#22262c; }
+  .al-item > span { display:block; }
+  .al-item .al-top { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; color:var(--green-dark); font-weight:700; margin-bottom:4px; }
+  .al-item .al-ttl { font-size:15.5px; font-weight:600; line-height:1.45; overflow-wrap:anywhere; }
+  .al-item .al-meta { display:flex; flex-wrap:wrap; gap:0 14px; font-size:14px; color:var(--muted); line-height:1.5; margin-top:4px; overflow-wrap:anywhere; }
 
   .tabs { position:sticky; top:var(--head-h,60px); z-index:11; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:var(--card); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
   .tab { min-height:52px; background:none; border:none; border-bottom:3px solid transparent; color:var(--muted); font-family:inherit; font-size:12.5px; padding:5px 2px 3px; cursor:pointer; line-height:1.3; }
@@ -247,6 +263,18 @@
 
   <div class="list" id="list"><div class="loading">案件を読み込み中…</div></div>
 
+  <!-- 応募した案件の一覧。案件の詳細シート（#overlay）を上に重ねるため、必ずその前に置く -->
+  <div class="overlay" id="applied-overlay">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="applied-title">
+      <div class="sheet-head">
+        <div class="grip"></div>
+        <div class="stitle" id="applied-title"></div>
+        <span class="close" onclick="closeApplied()">×</span>
+      </div>
+      <div class="sheet-body" id="applied-body"></div>
+    </div>
+  </div>
+
   <div class="overlay" id="overlay">
     <div class="sheet">
       <div class="sheet-head">
@@ -286,12 +314,12 @@
     </div>
   </div>
 
-  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-15c</div>
+  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-17a</div>
 
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-15d');
+console.log('BUILD_TAG: 2026-12-17a');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
@@ -731,11 +759,18 @@ function fetchedDate(j){
   const n=new Date(nowMs()); let y=n.getFullYear(); const mo=parseInt(m[1],10)-1, da=parseInt(m[2],10);
   if(mo>n.getMonth()+1) y--; return new Date(y,mo,da).getTime();
 }
+// 件数と一覧がずれないよう、どちらも必ずこの関数で案件を選ぶ（to を省くと from 以降すべて）
+function appliedBetween(from, to){
+  return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=from && (!to || j.appliedTs<to); });
+}
+function sendableJobs(){
+  return JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed && !(j.contract); });
+}
 function renderAutoBox(){
   const box=document.getElementById('auto-box'); if(!box) return;
   const now=nowMs(), len=SLOT_MIN*60000;
-  const sendable=JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed && !(j.contract); });
-  const appsIn=function(t){ return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=t && j.appliedTs<t+len; }).length; };
+  const sendable=sendableJobs();
+  const appsIn=function(t){ return appliedBetween(t, t+len).length; };
   const starts=slotStarts(3);
   const next=starts.filter(function(t){ return t>now; })[0];
   const done=starts.filter(function(t){ return t>=SLOTS_FROM && t+len<=now; });
@@ -765,26 +800,75 @@ function renderAutoBox(){
     const d=new Date(today0.getTime()); d.setHours(s[1],s[2],0,0); const t=d.getTime();
     const n=appsIn(t); let c='', r='このあと';
     if(t===next){ c='next'; r=JOBS.length ? '次に送信 '+sendable.length+'件' : '次に送信'; }
-    else if(t<=now && n>0){ c='past sent'; r=n+'件 応募'; }
+    else if(t<=now && n>0){ c='past sent'; r=n+'件 応募 ›'; }
     else if(t<=now && now<t+len){ c=''; r='送信中'; }
     else if(t<=now){ c='past'; r=(fetchFailed || !JOBS.length) ? '確認できず' : '応募なし'; }
-    h+='<div class="slot '+c+'"><div class="nm">'+s[0]+'</div><div class="tm">'+s[1]+':'+String(s[2]).padStart(2,'0')+'</div><div class="rs">'+r+'</div></div>';
+    h+='<button type="button" class="slot '+c+'" onclick="openApplied(\'slot\','+t+')"><span class="nm">'+s[0]+'</span><span class="tm">'+s[1]+':'+String(s[2]).padStart(2,'0')+'</span><span class="rs">'+r+'</span></button>';
   });
   h+='</div>';
   if(note) h+='<div class="auto-note '+cls+'">'+note+'</div>';
   const tb={ d:today0.getTime(), w:today0.getTime()-((today0.getDay()+6)%7)*86400000 };
-  const cnt=function(from){ return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=from; }).length; };
+  const cnt=function(from){ return appliedBetween(from).length; };
   h+='<div class="auto-sub">';
   if(next && next>=today0.getTime()+86400000) h+='<span>次の送信</span><b>明日 '+fmtHm(next)+(JOBS.length ? '（'+sendable.length+'件）' : '')+'</b>';
   h+='<span>応募文の作成</span><b>'+DRAFT_TIMES.join('・')+'</b>';
   h+='</div>';
   if(JOBS.length){
     const md=function(ts){ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate(); };
-    h+='<div class="counts"><div class="count"><div class="lb">今日の応募</div><div class="dt">'+md(tb.d)+'</div><div class="num">'+cnt(tb.d)+'<small>件</small></div></div>'
-      +'<div class="count"><div class="lb">今週の応募</div><div class="dt">'+md(tb.w)+'（月）から</div><div class="num">'+cnt(tb.w)+'<small>件</small></div></div></div>';
+    const cell=function(kind, from, lb, dt){
+      return '<button type="button" class="count" onclick="openApplied(\''+kind+'\','+from+')"><span class="lb">'+lb+'</span><span class="dt">'+dt+'</span><span class="num">'+cnt(from)+'<small>件</small></span><span class="more">一覧を見る ›</span></button>';
+    };
+    h+='<div class="counts">'+cell('day', tb.d, '今日の応募', md(tb.d))+cell('week', tb.w, '今週の応募', md(tb.w)+'（月）から')+'</div>';
   }
   box.innerHTML=h;
 }
+
+// 数字のカードをタップしたときの一覧。kind：slot（朝・昼・夜の回）／day（今日）／week（今週）、from：その始まりの時刻
+function openApplied(kind, from){
+  const now=nowMs(), len=SLOT_MIN*60000;
+  const dt=function(ts){ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+'（'+'日月火水木金土'.charAt(d.getDay())+'）'; };
+  const waiting = kind==='slot' && from>now;
+  let ttl, jobs, sum;
+  if(kind==='slot'){
+    const s=SEND_SLOTS.find(function(x){ const d=new Date(from); return x[1]===d.getHours() && x[2]===d.getMinutes(); });
+    const nm=(s?s[0]:'')+' '+fmtHm(from);
+    if(waiting){
+      jobs=sendableJobs(); ttl=nm+'に送信する予定';
+      sum=jobs.length ? '応募文がセット済みの案件 '+jobs.length+'件です。前の回で送られた分は、ここから外れます。'
+                      : '送信を待っている案件はまだありません。応募文は '+DRAFT_TIMES.join('・')+' に作ります。';
+    } else {
+      jobs=appliedBetween(from, from+len); ttl=nm+'の回で応募した案件';
+      sum=jobs.length ? dt(from)+' '+jobs.length+'件' : (now<from+len ? '送信中です。応募が終わった案件から、ここに出ます。' : 'この回の応募はありません。');
+    }
+  } else {
+    jobs=appliedBetween(from);
+    ttl=kind==='day' ? '今日応募した案件' : '今週応募した案件';
+    sum=jobs.length ? dt(from)+(kind==='week'?'から ':' ')+jobs.length+'件' : 'まだ応募はありません。';
+  }
+  jobs=jobs.slice();
+  if(!waiting) jobs.sort(function(a,b){ return b.appliedTs-a.appliedTs; });
+  let h='<div class="al-sum">'+sum+'</div>', day='';
+  jobs.forEach(function(j){
+    if(kind==='week'){
+      const d=dt(j.appliedTs);
+      if(d!==day){ day=d; h+='<div class="al-day">'+d+'　'+jobs.filter(function(x){ return dt(x.appliedTs)===d; }).length+'件</div>'; }
+    }
+    const left = waiting ? '送信待ち' : fmtHm(j.appliedTs)+'　'+(isAutoTs(j.appliedTs)?'自動':'手動');
+    const meta = [j.clientName, j.price ? '提示 '+j.price : j.reward, j.genre].filter(Boolean).map(function(x){ return '<span>'+esc(x)+'</span>'; }).join('');
+    h+='<button type="button" class="al-item" data-row="'+esc(j.row)+'"><span class="al-top"><span>'+left+'</span><span class="platform">'+esc(j.platform)+'</span></span>'
+      +'<span class="al-ttl">'+esc(j.title)+'</span>'+(meta?'<span class="al-meta">'+meta+'</span>':'')+'</button>';
+  });
+  document.getElementById('applied-title').textContent=ttl;
+  const body=document.getElementById('applied-body');
+  body.innerHTML=h; body.scrollTop=0;
+  body.querySelectorAll('.al-item').forEach(function(b){
+    b.onclick=function(){ const j=JOBS.find(function(x){ return String(x.row)===b.dataset.row; }); if(j) openSheet(j); };
+  });
+  document.getElementById('applied-overlay').classList.add('show');
+  document.body.classList.add('modal-open');
+}
+function closeApplied(){ document.getElementById('applied-overlay').classList.remove('show'); document.body.classList.remove('modal-open'); }
+document.getElementById('applied-overlay').onclick=function(e){ if(e.target===this) closeApplied(); };
 setInterval(function(){ if(document.visibilityState==='visible') renderAutoBox(); }, 60*1000);   // 時刻が進んだら「次」の印も進める
 
 function isReady(j){
@@ -1344,7 +1428,10 @@ function showGenerateError(e){
   bindSheetButtons();
 }
 
-function closeSheet(){ clearOpenRow(); overlay.classList.remove('show'); document.body.classList.remove('modal-open'); }
+function closeSheet(){ clearOpenRow(); overlay.classList.remove('show');
+  // 応募した案件の一覧から開いていたときは、その一覧に戻る
+  if(!document.getElementById('applied-overlay').classList.contains('show')) document.body.classList.remove('modal-open');
+}
 overlay.onclick=function(e){ if(e.target===overlay) closeSheet(); };
 
 // 非表示メニュー
