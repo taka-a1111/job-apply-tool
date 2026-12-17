@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-17a -->
+<!-- BUILD_TAG: 2026-12-17b -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -121,6 +121,7 @@
   .overlay.show { display:flex; }
   .sheet { background:var(--card); width:100%; height:85vh; height:85dvh; max-height:92vh; border-radius:18px 18px 0 0; display:flex; flex-direction:column; }
   .sheet-head { padding:14px 16px 10px; border-bottom:1px solid var(--border); position:relative; }
+  .sheet-head { touch-action:none; }   /* 見出しは指で下に引っ張って閉じる場所 */
   .grip { width:36px; height:4px; background:#3a4148; border-radius:2px; margin:0 auto 10px; }
   .stitle { font-size:16.5px; font-weight:600; line-height:1.4; padding-right:30px; }
   .close { position:absolute; top:14px; right:14px; font-size:26px; color:var(--muted); cursor:pointer; }
@@ -314,12 +315,12 @@
     </div>
   </div>
 
-  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-17a</div>
+  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-17b</div>
 
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-17a');
+console.log('BUILD_TAG: 2026-12-17b');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
@@ -1550,6 +1551,67 @@ function openSettings(){
 }
 function closeSettings(){ settingsOverlay.classList.remove('show'); document.body.classList.remove('modal-open'); }
 settingsOverlay.onclick = function(e){ if(e.target===settingsOverlay) closeSettings(); };
+
+// ---------- build 2026-12-17b：シートを下に引っ張って閉じる（応募した案件の一覧・案件の詳細・検索設定） ----------
+// 見出しはいつでも、中身は一番上までスクロールしてあるときだけ引っ張れる。途中からは普通のスクロールになる。
+// headOnly：見出しからだけ引っ張れる（検索設定。保存前の変更をうっかり消さないため）
+function enablePullClose(ov, closeFn, headOnly){
+  const sheet = ov.querySelector('.sheet');
+  let st = null, closing = false;
+  function canPull(target){
+    if(target.closest('.sheet-head')) return true;
+    if(headOnly || target.closest('textarea, input, select')) return false;
+    // 書きかけのメモや貼り付けがあるときは、中身からは閉じない
+    if(Array.from(sheet.querySelectorAll('textarea')).some(function(x){ return x.value!==x.defaultValue; })) return false;
+    for(let el=target; el && el!==sheet; el=el.parentElement){ if(el.scrollTop>0) return false; }
+    const sel = window.getSelection();
+    return !(sel && !sel.isCollapsed && sheet.contains(sel.anchorNode));   // 文字の選択中は動かさない
+  }
+  function place(dy){
+    sheet.style.transform = 'translateY('+dy+'px)';
+    ov.style.background = 'rgba(0,0,0,'+(0.45*Math.max(0, 1-dy/sheet.offsetHeight)).toFixed(3)+')';
+  }
+  function clear(){ sheet.style.transition = ov.style.transition = sheet.style.transform = ov.style.background = ''; }
+  function settle(dy, done){
+    sheet.style.transition = 'transform .2s ease-out';
+    ov.style.transition = 'background .2s ease-out';
+    place(dy);
+    setTimeout(done, 210);
+  }
+  function finish(cancelled){
+    const s = st; st = null;
+    if(!s || !s.drag) return;
+    const speed = (s.y-s.py)/Math.max(1, s.t-s.pt), held = Date.now()-s.t > 100;   // 指を止めてから離したら、はじいた扱いにしない
+    const close = !cancelled && (s.dy > Math.min(140, sheet.offsetHeight*0.25) || (!held && s.dy>30 && speed>0.5));
+    closing = true;
+    settle(close ? sheet.offsetHeight : 0, function(){ if(close) closeFn(); clear(); closing = false; });
+  }
+  sheet.addEventListener('touchstart', function(e){
+    if(closing) return;
+    if(e.touches.length>1){ finish(true); st = null; return; }
+    const t = e.touches[0], now = Date.now();
+    st = canPull(e.target) ? { x0:t.clientX, y0:t.clientY, y:t.clientY, py:t.clientY, t:now, pt:now, dy:0, drag:false } : null;
+  }, { passive:true });
+  sheet.addEventListener('touchmove', function(e){
+    if(closing){ if(e.cancelable) e.preventDefault(); return; }
+    if(!st) return;
+    const t = e.touches[0], dx = t.clientX-st.x0, dy = t.clientY-st.y0;
+    if(!st.drag){
+      if(Math.abs(dx)<4 && Math.abs(dy)<4) return;
+      if(dy<=Math.abs(dx) || !e.cancelable){ st = null; return; }   // 上向き・横向きは引っ張りではない
+      st.drag = true;
+    }
+    if(e.cancelable) e.preventDefault();
+    st.py = st.y; st.pt = st.t; st.y = t.clientY; st.t = Date.now();
+    st.dy = Math.max(0, dy);
+    place(st.dy);
+  }, { passive:false });
+  sheet.addEventListener('touchend', function(){ finish(false); });
+  sheet.addEventListener('touchcancel', function(){ finish(true); });
+}
+enablePullClose(document.getElementById('applied-overlay'), closeApplied);
+enablePullClose(overlay, closeSheet);
+enablePullClose(settingsOverlay, closeSettings, true);
 
 function renderSettings(){
   let html = '';
