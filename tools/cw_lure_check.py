@@ -59,7 +59,7 @@ LURE_WORDS = ["未経験", "初心者", "初めて", "副業", "在宅", "スキ
 BEGINNER_WORDS = ["未経験", "初心者", "好きな方", "マニュアル完備", "ジャンル多数", "複数ジャンル", "ジャンルは幅広"]
 
 # 応募後に勧誘の定型質問（年齢・職業・副業・スクール経験・今後の目標・生活スタイル＋面談日程）を送ってきたクライアント。
-# 新しく見つかったら足す（cast-apply スキルの対象外22）。
+# 新しく見つかったら、Cast の設定「応募しない相手」に足す（設定が読めればそちらを使い、下の一覧は予備）。
 BLOCK_CLIENTS = [
     "みみ20代コンテンツ", "luna.mist", "WEB-arke", "OLIVE03", "Nexova Inc.", "くまさん-B",
     "jjajajj", "rbk15qzn", "m9-1", "Natural-read", "League1", "mainkanrihtc", "株式会社HATCH",
@@ -217,6 +217,15 @@ def main():
     if not CAST_TOKEN:
         print("CAST_TOKEN が未設定です")
         return 1
+    try:
+        conf = {x["k"]: x["v"] for x in cast_get("searchSettings").get("settings", [])}
+    except Exception:
+        conf = {}
+    if conf.get("除外:勧誘") is False:
+        print(json.dumps({"checked": 0, "excluded": 0, "errors": 0, "dry_run": dry, "off": "設定で止めています"}, ensure_ascii=False))
+        return 0
+    if "応募しない相手" in conf:
+        BLOCK_CLIENTS[:] = conf["応募しない相手"]
     jobs = cast_get("jobs").get("jobs", [])
     checked, hits, errors = 0, [], 0
     for j in targets(jobs):

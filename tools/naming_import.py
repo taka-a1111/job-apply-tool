@@ -3,7 +3,7 @@
 
 使い方：CAST_TOKEN=… python3 -I naming_import.py [--dry-run]
 - 一覧：カテゴリー34（ネーミング募集）・35（キャッチフレーズ・コピーライティング）×コンペ（ログインなしで読める）
-- 外すもの：募集終了、締切まで1日未満、ログインが必要な募集、生成AIの使用可否が NG、本文で生成AIを制限、報酬3,000円未満
+- 外すもの：募集終了、締切まで1日未満、ログインが必要な募集、生成AIの使用可否が NG、本文で生成AIを制限、報酬が下限未満（Cast の設定「最低報酬額」）
 - 取り込み：importjobs（platform クラウドワークス、genre「ネーミング」、本文の先頭は【クラウドワークス ネーミングコンペ #番号】）
 - 固定報酬のネーミング募集は GAS の検索設定（カテゴリー34・35）で取るので、ここでは扱わない
 最後の行に {"found":…, "new":…, "rows":[…], "rejected":[…]} を出す。
@@ -14,8 +14,8 @@ EXEC = "https://script.google.com/macros/s/AKfycbyKXod-eJoMSsFRLud1QC-OvqmrL4KTx
 TOKEN = os.environ.get("CAST_TOKEN", "")
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0"}
 CATS = {34: "ネーミング", 35: "キャッチコピー"}
-MIN_PRICE = 5000  # 1件の合計報酬の下限（2026-12-01 本人決定）
-MIN_HOURS = 24
+MIN_PRICE = 5000  # 1件の合計報酬の下限。Cast の設定「最低報酬額」があればそちらを使う
+MIN_HOURS = 24    # 締切までの時間。Cast の設定「コンペの締切までの時間」があればそちらを使う
 AI_LIMIT = re.compile(r"(生成\s*AI|ＡＩ|AI\s*(?:で|に|を|の|による|生成|ツール|出力|作成|使用|利用))[^。\n]{0,40}(そのまま[^。\n]{0,10}(不可|禁止|ご遠慮|NG|お断り|対象外)|補助(のみ|的な?利用に?限|程度)|参考程度|使用(不可|禁止|NG)|利用(不可|禁止|NG)|禁止|ご遠慮|お断り|不可|(?<![A-Za-z])NG)")
 AI_OK = re.compile(r"(使用可|使用OK|利用可|利用OK|使用して(も)?(いい|良い|大丈夫|構いません)|問題ありません)")
 
@@ -99,6 +99,16 @@ def hours_left(day):
         return 999
 
 
+def cast_settings():
+    """Cast の設定（右上の検索設定）を {項目名: 値} で返す。読めなければ空。"""
+    try:
+        req = urllib.request.Request(f"{EXEC}?api=1&action=searchSettings&token={TOKEN}")
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return {x["k"]: x["v"] for x in json.loads(r.read()).get("settings", [])}
+    except Exception:
+        return {}
+
+
 def existing_urls():
     req = urllib.request.Request(f"{EXEC}?api=1&action=jobs&token={TOKEN}")
     with urllib.request.urlopen(req, timeout=120) as r:
@@ -106,7 +116,14 @@ def existing_urls():
 
 
 def main():
+    global MIN_PRICE, MIN_HOURS
     dry = "--dry-run" in sys.argv
+    conf = cast_settings() if TOKEN else {}
+    if conf.get("ネーミングのコンペを取得") is False:
+        print(json.dumps({"found": 0, "new": 0, "titles": [], "rows": [], "rejected": [], "off": "設定で止めています"}, ensure_ascii=False))
+        return
+    MIN_PRICE = conf.get("最低報酬額", MIN_PRICE)
+    MIN_HOURS = conf.get("コンペの締切までの時間", MIN_HOURS)
     have = existing_urls() if TOKEN else set()
     found, add, rej, seen = 0, [], [], set()
     for cat, label in CATS.items():
@@ -126,7 +143,7 @@ def main():
             if jo.get("status") and jo["status"] != "released":
                 continue
             if jo.get("expired_on") and hours_left(jo["expired_on"]) < MIN_HOURS:
-                rej.append([jid, "締切まで1日未満"]); continue
+                rej.append([jid, f"締切まで{MIN_HOURS}時間未満"]); continue
             if jo.get("is_login_required"):
                 rej.append([jid, "ログインが必要な募集"]); continue
             if price and price < MIN_PRICE:
