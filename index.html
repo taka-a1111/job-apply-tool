@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-28a -->
+<!-- BUILD_TAG: 2026-12-28b -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -89,6 +89,23 @@
 
   .list { padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
   .loading,.empty { text-align:center; color:var(--muted); font-size:15px; padding:40px 20px; }
+  /* build 2026-12-28b：合言葉のログイン */
+  .login { position:fixed; inset:0; z-index:100; background:var(--bg); overflow:auto; display:none; padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+  .login.show { display:flex; }
+  .login-box { width:100%; max-width:400px; margin:auto; }
+  .login-box img { width:56px; height:56px; border-radius:15px; display:block; margin:0 auto 12px; }
+  .login-box h2 { font-size:20px; font-weight:700; text-align:center; line-height:1.4; }
+  .login-note { font-size:14px; line-height:1.7; color:var(--muted); margin:10px 0 18px; }
+  .auth-lb { display:block; font-size:14px; margin:14px 0 6px; }
+  .auth-in { position:relative; }
+  .auth-in input { width:100%; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:12px; padding:14px 64px 14px 14px; font-size:16px; font-family:inherit; }
+  .auth-in input:focus { outline:2px solid var(--green); outline-offset:-1px; }
+  .auth-eye { position:absolute; right:4px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--muted); font-size:13px; min-width:52px; height:44px; font-family:inherit; cursor:pointer; }
+  .auth-err { color:#ff9c9c; font-size:14px; line-height:1.6; min-height:22px; margin:10px 0; }
+  .auth-link { display:block; width:100%; background:none; border:none; color:var(--green-dark); font-size:14px; padding:15px 8px; margin-top:6px; font-family:inherit; cursor:pointer; text-align:center; }
+  .auth-line { font-size:14px; line-height:1.7; margin:4px 0 10px; }
+  .auth-sec { border-top:1px solid var(--border); padding:14px 0; }
+  .auth-key { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:14px; word-break:break-all; line-height:1.6; margin:8px 0; }
   .config-warn { margin:14px; background:#3a1f1f; color:#f3b4b4; font-size:15px; padding:14px; border-radius:12px; line-height:1.7; }
 
   .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:13px 14px; cursor:pointer; }
@@ -255,6 +272,7 @@
 </style>
 </head>
 <body>
+  <div class="login" id="login" role="dialog" aria-modal="true" aria-labelledby="login-title"><div class="login-box" id="login-box"></div></div>
   <header class="header" id="head">
     <img class="logo" src="icon-192.png" alt="">
     <h1>Cast</h1>
@@ -349,12 +367,12 @@
     </div>
   </div>
 
-  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-28a</div>
+  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-28b</div>
 
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-28a');
+console.log('BUILD_TAG: 2026-12-28b');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
@@ -378,9 +396,7 @@ function setUpdatedAt(){} // ヘッダー表示は廃止（buildタグは最下�
 // ============================================================
 const CONFIG = {
   // GASのWebアプリURL（/exec で終わるもの）を貼る
-  GAS_URL: 'https://script.google.com/macros/s/AKfycbyKXod-eJoMSsFRLud1QC-OvqmrL4KTxhC9Tvqjp0EeAMwhp1D44hi-yZy6tw-bnsXmJg/exec',
-  // GASのスクリプトプロパティ API_TOKEN と同じ文字列を貼る
-  TOKEN: 'XJqTnty4gi3xcVp9GjmoPgaayCa5BjOp'
+  GAS_URL: 'https://script.google.com/macros/s/AKfycbyKXod-eJoMSsFRLud1QC-OvqmrL4KTxhC9Tvqjp0EeAMwhp1D44hi-yZy6tw-bnsXmJg/exec'
 };
 // ============================================================
 
@@ -525,10 +541,140 @@ function restoreOpenSheet(){
 }
 
 // ============================================================
+// 合言葉のログイン（build 2026-12-28b）
+// 端末に残すのは、ログインしたときに受け取る端末ごとの札だけ。合言葉は残さない。
+// ============================================================
+const SESS_KEY = 'cast_session';
+let SESS_MEM = '';   // 端末に保存できないときの控え
+function getSess(){ try{ return localStorage.getItem(SESS_KEY) || SESS_MEM; }catch(e){ return SESS_MEM; } }
+function setSess(t){ SESS_MEM = t; try{ localStorage.setItem(SESS_KEY, t); }catch(e){} }
+// 札と、端末に残した案件・本文・画像を消してログイン画面を出す
+function signedOut(msg){
+  SESS_MEM = ''; JOBS = []; detailCache = {}; prefetchQueue = []; SET_BASE = '';
+  Object.keys(LOGO_IMG).forEach(function(k){ delete LOGO_IMG[k]; });
+  try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf('cast_')===0) localStorage.removeItem(k); }); }catch(e){}
+  try{ Object.keys(sessionStorage).forEach(function(k){ if(k.indexOf('cast_detail')===0 || k.indexOf('logo_')===0) sessionStorage.removeItem(k); }); }catch(e){}
+  document.querySelectorAll('.overlay.show, .reason-overlay.show').forEach(function(x){ x.classList.remove('show'); });
+  ['list','sheet-body','sheet-title','applied-body','applied-title','settings-body','reason-target'].forEach(function(id){ const x = document.getElementById(id); if(x) x.innerHTML = ''; });
+  const lg = document.getElementById('login');
+  document.body.classList.add('modal-open');
+  if(lg.classList.contains('show')) return;   // 入力の途中を消さない
+  lg.classList.add('show');
+  drawLogin(msg);
+}
+function signedIn(token){
+  setSess(token);
+  document.getElementById('login-box').innerHTML = '';
+  document.getElementById('login').classList.remove('show');
+  document.body.classList.remove('modal-open');
+  loadJobs();
+}
+// 合言葉の入力欄。fresh：新しく決めるとき（打ち間違いが分かるよう、はじめから見せる）
+function passField(id, label, fresh){
+  return '<label class="auth-lb" for="'+id+'">'+label+'</label><div class="auth-in"><input id="'+id+'" type="'+(fresh?'text':'password')+'" autocomplete="'+(fresh?'new-password':'current-password')+'" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" required>'
+    + '<button class="auth-eye" type="button" onclick="togglePass(this)">'+(fresh?'隠す':'表示')+'</button></div>';
+}
+function togglePass(btn){
+  const i = btn.parentNode.querySelector('input'), show = i.type==='password';
+  i.type = show ? 'text' : 'password'; btn.textContent = show ? '隠す' : '表示';
+}
+const USER_FIELD = '<input type="text" name="username" value="cast" autocomplete="username" hidden>';   // パスワード管理に保存できるように
+function loginHead(t){ return '<img src="icon-192.png" alt=""><h2 id="login-title">'+t+'</h2>'; }
+// フォームを送る。待っている間はボタンを止め、だめなら理由を出す
+function authForm(form, action, make, done){
+  form.onsubmit = function(ev){
+    ev.preventDefault();
+    const b = form.querySelector('.gen-btn'), er = form.querySelector('.auth-err'), t = b.textContent;
+    b.disabled = true; b.textContent = '確認中…'; er.textContent = '';
+    const back = function(){ b.disabled = false; b.textContent = t; };
+    api(action, make(), 60000).then(function(r){
+      if(!r || r.error || !r.ok){ back(); er.textContent = (r && r.error) || 'うまくいきませんでした。もう一度お試しください'; return; }
+      back(); done(r);
+    }).catch(function(e){
+      if(e.auth) return;
+      back(); er.textContent = '通信できませんでした。電波を確かめて、もう一度お試しください';
+    });
+  };
+}
+function val(id){ return document.getElementById(id).value; }
+function drawLogin(msg){
+  document.getElementById('login-box').innerHTML = loginHead('合言葉を入力') + '<form id="login-form">'+USER_FIELD+passField('login-pass','合言葉',false)
+    + '<div class="auth-err" role="alert">'+esc(msg||'')+'</div><button class="gen-btn" type="submit">ログイン</button></form>'
+    + '<button class="auth-link" type="button" onclick="drawCodeStart(false)">合言葉を忘れたとき</button>';
+  authForm(document.getElementById('login-form'), 'login', function(){ return { pass: val('login-pass') }; }, function(r){ signedIn(r.token); });
+  // まだ決めていなければ、決める画面にする
+  api('authState', {}, 45000).then(function(r){
+    if(r && r.ok && !r.set && document.getElementById('login-form')) drawCodeStart(true);
+  }).catch(function(){});
+}
+function drawCodeStart(first){
+  document.getElementById('login-box').innerHTML = loginHead(first ? '合言葉を決めます' : '合言葉を決め直します')
+    + '<div class="login-note">本人確認のため、高崎さんのGmailに8桁の確認コードを送ります。届いたコードと新しい合言葉を、次の画面で入れてください。</div>'
+    + '<form id="code-form"><div class="auth-err" role="alert"></div><button class="gen-btn" type="submit">確認コードを送る</button></form>'
+    + '<button class="auth-link" type="button" onclick="drawReset()">コードが届いている</button>'
+    + (first ? '' : '<button class="auth-link" type="button" style="margin-top:0" onclick="drawLogin()">ログインに戻る</button>');
+  authForm(document.getElementById('code-form'), 'authCode', function(){ return {}; }, function(){ drawReset(); });
+}
+function drawReset(){
+  document.getElementById('login-box').innerHTML = loginHead('コードと新しい合言葉')
+    + '<div class="login-note">Gmailに「[Cast] 確認コード」が届きます。15分以内に入れてください。合言葉は8文字以上で、ほかのサービスで使っていないものにしてください。</div>'
+    + '<form id="reset-form"><label class="auth-lb" for="reset-code">確認コード（8桁）</label><div class="auth-in"><input id="reset-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required></div>'
+    + USER_FIELD + passField('reset-pass','新しい合言葉',true)
+    + '<div class="auth-err" role="alert"></div><button class="gen-btn" type="submit">決めてログイン</button></form>'
+    + '<button class="auth-link" type="button" onclick="drawCodeStart(false)">コードをもう一度送る</button>';
+  authForm(document.getElementById('reset-form'), 'authReset', function(){ return { code: val('reset-code'), pass: val('reset-pass') }; }, function(r){ signedIn(r.token); });
+}
+
+// ---------- 検索設定の「ログインと鍵」 ----------
+function authPanelHtml(){
+  return '<div class="auth-line" id="auth-info">確認中…</div>'
+    + '<div class="auth-sec"><div class="set-title">ログアウトする</div><div class="logo-sub" style="margin:8px 0 0"><button class="mini-btn" type="button" onclick="doLogout(false)">この端末</button><button class="mini-btn" type="button" onclick="doLogout(true)">ほかの端末</button></div></div>'
+    + '<div class="auth-sec"><div class="set-title">合言葉を変える</div><form id="chg-form">'+USER_FIELD+passField('chg-now','今の合言葉',false)+passField('chg-new','新しい合言葉（8文字以上）',true)
+    + '<div class="auth-err" role="alert"></div><button class="gen-btn" type="submit">合言葉を変える</button></form></div>'
+    + '<div class="auth-sec"><div class="set-title">Claude用の鍵</div><div class="set-desc">応募文の作成や送信で、ClaudeがCastを使うための鍵です。作り直すと、前に作った鍵はすぐ使えなくなります。</div>'
+    + '<div id="key-area"><form id="key-form">'+USER_FIELD+passField('key-pass','合言葉',false)
+    + '<div class="auth-err" role="alert"></div><button class="gen-btn" type="submit">鍵を作る</button></form></div></div>';
+}
+function loadAuthInfo(){
+  const el = document.getElementById('auth-info'); if(!el || el.dataset.on) return;
+  el.dataset.on = '1';
+  api('authInfo', {}, 45000).then(function(r){
+    if(!r || !r.ok) throw new Error();
+    const at = r.keyAt ? new Date(r.keyAt) : null;
+    el.textContent = 'ログイン中の端末：'+r.devices+'台／Claude用の鍵：'+(at ? (at.getMonth()+1)+'/'+at.getDate()+'に作成' : 'まだ作っていません');
+  }).catch(function(){ el.textContent = '状態を読めませんでした'; delete el.dataset.on; });
+}
+function bindAuthPanel(){
+  if(document.querySelector('details[data-g="_auth"]').open) loadAuthInfo();
+  authForm(document.getElementById('chg-form'), 'authChange', function(){ return { pass: val('chg-now'), next: val('chg-new') }; }, function(r){
+    setSess(r.token);
+    document.getElementById('chg-form').reset();
+    showToastMsg('合言葉を変えました。ほかの端末はログアウトしました');
+  });
+  authForm(document.getElementById('key-form'), 'authKey', function(){ return { pass: val('key-pass') }; }, function(r){
+    document.getElementById('key-area').innerHTML = '<div class="auth-line">鍵を作りました。コピーして、ドキュメントの「CAST_TOKEN＝」のすぐ後ろに貼ってください。この画面を閉じると、もう表示できません。</div>'
+      + '<div class="auth-key" id="key-val"></div><button class="gen-btn" type="button" id="key-copy">鍵をコピー</button>'
+      + '<a class="auth-link" target="_blank" rel="noopener" id="key-doc">貼るドキュメントを開く</a>';
+    document.getElementById('key-val').textContent = r.key;
+    document.getElementById('key-copy').onclick = function(){ copyText(r.key); };
+    document.getElementById('key-doc').href = r.doc;
+  });
+}
+function doLogout(others){
+  if(!confirm(others ? 'この端末以外をすべてログアウトします。よろしいですか？' : 'この端末をログアウトします。次に使うときは合言葉が必要です。よろしいですか？')) return;
+  api('logout', others ? { others: true } : {}, 45000).then(function(r){
+    if(!r || !r.ok) throw new Error();
+    if(!others){ signedOut(''); return; }
+    showToastMsg('ほかの端末をログアウトしました');
+    const x = document.getElementById('auth-info'); if(x){ delete x.dataset.on; loadAuthInfo(); }
+  }).catch(function(e){ if(!e.auth) showToastMsg('ログアウトできませんでした。もう一度お試しください'); });
+}
+
+// ============================================================
 // GAS API 通信
 // ============================================================
 async function api(action, extra, timeoutMs){
-  const payload = Object.assign({ token: CONFIG.TOKEN, action: action }, extra || {});
+  const payload = Object.assign({}, extra || {}, { token: getSess(), action: action });
   const opts = {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -545,7 +691,10 @@ async function api(action, extra, timeoutMs){
     const res = await fetch(CONFIG.GAS_URL, opts);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    if (data && data.error === 'unauthorized') throw new Error('認証エラー：TOKENがGAS側のAPI_TOKENと一致していません');
+    if (data && data.error === 'unauthorized'){
+      if(payload.token === getSess()) signedOut(payload.token ? 'ログインが切れました。もう一度ログインしてください。' : '');
+      const err = new Error('ログインが必要です'); err.auth = true; throw err;
+    }
     return data;
   } finally {
     if(timer) clearTimeout(timer);
@@ -557,7 +706,7 @@ async function api(action, extra, timeoutMs){
 function apiRetry(action, extra, timeoutMs, tries){
   tries = tries || 3;
   return api(action, extra, timeoutMs).catch(function(e){
-    if(tries <= 1) throw e;
+    if(tries <= 1 || e.auth) throw e;
     return new Promise(function(r){ setTimeout(r, 2000); }).then(function(){
       return apiRetry(action, extra, timeoutMs, tries - 1);
     });
@@ -615,7 +764,7 @@ function runPrefetch(){
 }
 
 function configOk(){
-  return CONFIG.GAS_URL.indexOf('https://') === 0 && CONFIG.TOKEN.length > 5 && CONFIG.TOKEN.indexOf('ここに') === -1;
+  return !!getSess();
 }
 
 // ============================================================
@@ -634,8 +783,7 @@ fitHead(); window.addEventListener('resize', fitHead);
 
 function loadJobs(silent){
   if(!configOk()){
-    document.getElementById('list').innerHTML =
-      '<div class="config-warn">⚙️ 初期設定が必要です。<br>index.html 内の CONFIG に GASのURL（/exec）と TOKEN を貼ってから、GitHubにアップロードしてください。</div>';
+    signedOut('');
     return;
   }
 
@@ -669,6 +817,7 @@ function loadJobs(silent){
     restorePending();   // 生成中だった案件があれば結果を復元
     restoreOpenSheet(); // 開いていた詳細シートがあれば開き直す
   }).catch(function(e){
+    if(e.auth){ loadingJobs = false; return; }   // ログイン画面が出ている
     loadingJobs = false; fetchFailed = true;
     renderAutoBox();
     if(!hadCache){
@@ -1778,12 +1927,14 @@ function renderSettings(){
   groups.slice(2).forEach(function(g){ html+=part(g); });
   html += setGroup('_time', '自動で動く時刻', '見るだけ。変えるときはチャットで頼んでください',
     '<div class="set-time"><span>応募文の作成</span><b>'+DRAFT_TIMES.join('・')+'</b></div><div class="set-time"><span>応募の送信</span><b>'+SEND_SLOTS.map(function(x){ return x[1]+':'+String(x[2]).padStart(2,'0'); }).join('・')+'</b></div>');
+  html += setGroup('_auth', 'ログインと鍵', '合言葉・ログアウト・Claude用の鍵', authPanelHtml());
   html += '<div class="set-bar"><div class="set-dirty" id="set-dirty" role="status"></div><div class="set-save-row">'
     + '<button class="gen-btn" style="flex:1;" onclick="saveSettings(false)">保存</button>'
     + '<button class="gen-btn" style="flex:1.6; background:transparent; color:var(--green); border:1.5px solid var(--green);" onclick="saveSettings(true)">保存して今すぐ取得</button></div></div>';
   document.getElementById('settings-body').innerHTML = html;
 
-  document.querySelectorAll('#settings-body details.sg').forEach(function(el){ el.ontoggle=function(){ SET_OPEN[el.dataset.g]=el.open; }; });
+  document.querySelectorAll('#settings-body details.sg').forEach(function(el){ el.ontoggle=function(){ SET_OPEN[el.dataset.g]=el.open; if(el.open && el.dataset.g==='_auth') loadAuthInfo(); }; });
+  bindAuthPanel();
   document.querySelectorAll('#cat-list input[type=checkbox]').forEach(function(cb){
     cb.onchange = function(){
       SET_CHECKED[cb.dataset.cid] = cb.checked;
