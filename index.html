@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-28b -->
+<!-- BUILD_TAG: 2026-12-28c -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -103,6 +103,9 @@
   .auth-eye { position:absolute; right:4px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--muted); font-size:13px; min-width:52px; height:44px; font-family:inherit; cursor:pointer; }
   .auth-err { color:#ff9c9c; font-size:14px; line-height:1.6; min-height:22px; margin:10px 0; }
   .auth-link { display:block; width:100%; background:none; border:none; color:var(--green-dark); font-size:14px; padding:15px 8px; margin-top:6px; font-family:inherit; cursor:pointer; text-align:center; }
+  .auth-make { padding:12px 8px; margin-top:4px; }
+  .auth-keep { font-size:14px; line-height:1.7; color:var(--amber); background:var(--amber-soft); border-radius:10px; padding:10px 12px; }
+  .auth-keep button { background:none; border:1px solid currentColor; color:inherit; border-radius:8px; font-size:13px; padding:7px 12px; margin-left:6px; font-family:inherit; cursor:pointer; }
   .auth-line { font-size:14px; line-height:1.7; margin:4px 0 10px; }
   .auth-sec { border-top:1px solid var(--border); padding:14px 0; }
   .auth-key { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:14px; word-break:break-all; line-height:1.6; margin:8px 0; }
@@ -367,12 +370,12 @@
     </div>
   </div>
 
-  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-28b</div>
+  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-28c</div>
 
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-28b');
+console.log('BUILD_TAG: 2026-12-28c');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
@@ -572,7 +575,20 @@ function signedIn(token){
 // 合言葉の入力欄。fresh：新しく決めるとき（打ち間違いが分かるよう、はじめから見せる）
 function passField(id, label, fresh){
   return '<label class="auth-lb" for="'+id+'">'+label+'</label><div class="auth-in"><input id="'+id+'" type="'+(fresh?'text':'password')+'" autocomplete="'+(fresh?'new-password':'current-password')+'" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" required>'
-    + '<button class="auth-eye" type="button" onclick="togglePass(this)">'+(fresh?'隠す':'表示')+'</button></div>';
+    + '<button class="auth-eye" type="button" onclick="togglePass(this)">'+(fresh?'隠す':'表示')+'</button></div>'
+    + (fresh ? '<button class="auth-link auth-make" type="button" onclick="makePass(this)">合言葉を自動で作る</button><div class="auth-keep" hidden>決める前に、紙かパスワード管理アプリに控えてください。<button type="button" onclick="copyText(this.closest(\'form\').querySelector(\'[autocomplete=new-password]\').value)">コピー</button></div>' : '');
+}
+// 合言葉をこの端末の中だけで作る（どこにも送らない・残さない）。160語から4つ＋数字3けた
+const PASS_WORDS = 'みかん りんご ぶどう すいか いちご さくら もみじ ひまわり たんぽぽ あじさい つばき すみれ こすもす まつり はなび うちわ ふうりん すだれ ゆかた たいこ でんしゃ ひこうき ふうせん じてんしゃ ロケット みなと とうだい はしご つりばし トンネル かもめ すずめ つばめ ふくろう ペンギン くじら いるか ラッコ きりん しまうま うさぎ たぬき きつね こぐま りす ひつじ かめ とかげ とんぼ ほたる かぶとむし ちょうちょ てんとうむし かたつむり めだか きんぎょ さんま いわし まぐろ たこやき おにぎり うどん そば らーめん カレー コロッケ たまご とうふ なっとう みそしる せんべい だんご まんじゅう ようかん プリン ケーキ クッキー ビスケット ゼリー アイス こおり ゆきだるま つらら そり スキー みずうみ たき かわら すなはま いわやま さばく ジャングル オアシス にじ かみなり ゆうやけ あさひ みかづき ほしぞら りゅうせい えんぴつ けしごむ じょうぎ ノート はさみ のり ふでばこ ランドセル こくばん チョーク とけい めがね ぼうし てぶくろ マフラー くつした かさ かばん さいふ ハンカチ まくら もうふ カーテン じゅうたん ろうそく でんきゅう やかん フライパン おたま しゃもじ おわん おはし コップ きゅうす ほうき ちりとり ぞうきん バケツ じょうろ シャベル ピアノ ギター バイオリン ラッパ すず もっきん ハーモニカ カスタネット けんだま こま たこあげ かるた すごろく おりがみ つみき パズル しゃぼんだま なわとび てつぼう ブランコ'.split(' ');
+function rnd(n){ const a = new Uint32Array(1), max = Math.floor(4294967296/n)*n; do{ crypto.getRandomValues(a); }while(a[0]>=max); return a[0]%n; }
+function makePass(btn){
+  const w = [];
+  while(w.length<4){ const x = PASS_WORDS[rnd(PASS_WORDS.length)]; if(w.indexOf(x)<0) w.push(x); }
+  const box = btn.previousElementSibling, i = box.querySelector('input');
+  i.value = w.join('')+String(rnd(1000)).padStart(3,'0');
+  i.type = 'text'; box.querySelector('.auth-eye').textContent = '隠す';
+  btn.textContent = 'ほかの候補を作る';
+  btn.nextElementSibling.hidden = false;
 }
 function togglePass(btn){
   const i = btn.parentNode.querySelector('input'), show = i.type==='password';
