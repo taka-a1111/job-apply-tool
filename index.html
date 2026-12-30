@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-28c -->
+<!-- BUILD_TAG: 2026-12-30a -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -375,7 +375,7 @@
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-28c');
+console.log('BUILD_TAG: 2026-12-30a');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
@@ -913,8 +913,9 @@ function isContinuous(j){
 function scoreJob(j){
   let s = 0;
   if(['ライティング','HP制作','GAS・自動化','SEOコンサル','AI活用'].indexOf(j.genre)!==-1) s += 2;
-  const m = String(j.reward||'').replace(/,/g,'').match(/(\d+)\s*円/);
-  if(m){ const v = Number(m[1]); if(v>=50000) s+=2; else if(v>=10000) s+=1; }
+  // build 2026-12-30a：「3万円〜5万円」「3〜5万円」「5千円」も読む
+  const m = String(j.reward||'').replace(/,/g,'').match(/(\d+(?:\.\d+)?)\s*(万|千)?\s*(?:[〜～~\-]\s*\d+(?:\.\d+)?\s*(万|千)?)?\s*円/);
+  if(m){ const u = m[2]||m[3]; const v = Number(m[1])*(u==='万'?10000:u==='千'?1000:1); if(v>=50000) s+=2; else if(v>=10000) s+=1; }
   const e = String(j.entry||'').match(/契約\s*(\d+)\s*\/\s*(\d+)/);
   if(e && Number(e[1])===0) s+=1;
   if(j.certified) s+=1;
