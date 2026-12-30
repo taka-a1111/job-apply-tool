@@ -19,9 +19,10 @@ BASE = "https://coconala.com"
 # デザイン制作, ライティング・翻訳, Web制作・HP作成・EC構築, コンサルティング・士業,
 # 生成AI活用・開発・制作, イラスト作成, 動画編集・映像制作
 PARENTS = [11, 13, 16, 18, 19, 22, 27, 28, 9, 10]
-# 単価が低すぎる予算帯は取り込まない（見積り希望は残す）
-SKIP_BUDGET = re.compile(r"^5千円未満$")
-MIN_FIXED_BUDGET = 3000  # 金額が1つだけの予算でこれ未満は取り込まない
+# 予算の下限と「見積り希望」の扱いは、Cast の設定画面（ココナラを取得・ココナラの下限・ココナラの見積り希望も取得）で決める。
+# 設定に項目がないときは、この値で動く
+MIN_BUDGET = 30000
+WITH_ESTIMATE = False
 # Cast の対象外ルールに当たるカテゴリ（SNS運用代行・テレアポ・現地作業・資格が要るもの等）
 EXCLUDE_GENRES = {
     "SNSアカウント運用・作成代行", "営業代行・テレアポ相談", "小説・シナリオ制作", "ハードウェア設計・電子工作",
@@ -31,11 +32,24 @@ EXCLUDE_GENRES = {
 }
 
 
-def low_budget(b):
-    if SKIP_BUDGET.match(b):
-        return True
-    m = re.fullmatch(r"([\d,]+)円", b)
-    return bool(m) and int(m.group(1).replace(",", "")) < MIN_FIXED_BUDGET
+def budget_min(b):
+    """予算の下限を円で返す。「3万円〜5万円」→30000、「5千円〜1万円」→5000、「10,000円」→10000。金額がなければ None"""
+    t = b.replace(",", "")
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(万|千)?\s*(?:[〜～~\-]\s*\d+(?:\.\d+)?\s*(万|千)?)?\s*円", t)
+    if not m:
+        return None
+    if "未満" in t or t[:m.start()].rstrip().endswith(("〜", "～")):
+        return 0
+    return int(float(m.group(1)) * {"万": 10000, "千": 1000}.get(m.group(2) or m.group(3), 1))
+
+
+def low_budget(b, minimum, with_estimate):
+    v = budget_min(b)
+    if v is None:
+        return not with_estimate
+    return v < minimum
+
+
 WAIT = 1.5
 
 CAST_URL = os.environ.get("CAST_URL", "https://script.google.com/macros/s/AKfycbyKXod-eJoMSsFRLud1QC-OvqmrL4KTxhC9Tvqjp0EeAMwhp1D44hi-yZy6tw-bnsXmJg/exec")
@@ -118,6 +132,18 @@ def cast_known_urls():
     return {j.get("url", "") for j in data.get("jobs", [])}
 
 
+def cast_settings():
+    """設定画面の値（項目名→値）。読めなければ None"""
+    for n in range(3):
+        try:
+            req = urllib.request.Request(f"{CAST_URL}?api=1&action=searchSettings&token={CAST_TOKEN}", headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return {x["k"]: x["v"] for x in json.loads(r.read().decode("utf-8"))["settings"]}
+        except Exception:
+            time.sleep(10)
+    return None
+
+
 def cast_import(jobs, tries=3):
     for n in range(tries):
         try:
@@ -137,6 +163,17 @@ def _cast_import(jobs):
 
 def main():
     dry = "--dry-run" in sys.argv
+    minimum, with_estimate = MIN_BUDGET, WITH_ESTIMATE
+    if CAST_TOKEN:
+        st = cast_settings()
+        if st is None:
+            print("Cast の設定を読めなかったため中止", file=sys.stderr)
+            sys.exit(1)
+        if not st.get("ココナラを取得") and not dry:
+            print(json.dumps({"new": 0, "off": "設定でココナラの取り込みを止めています"}, ensure_ascii=False))
+            return
+        minimum = int(st.get("ココナラの下限", minimum))
+        with_estimate = bool(st.get("ココナラの見積り希望も取得", with_estimate))
     known = set()
     if not (dry and not CAST_TOKEN):
         for n in range(3):
@@ -164,7 +201,7 @@ def main():
                 seen.add(it["id"])
                 if it["category"] in EXCLUDE_GENRES:
                     continue
-                if low_budget(it["budget"]):
+                if low_budget(it["budget"], minimum, with_estimate):
                     skipped_budget += 1
                     continue
                 if f"{BASE}/requests/{it['id']}" in known:
@@ -197,7 +234,7 @@ def main():
         if not dry and len(jobs) - sent >= 10:
             print(cast_import(jobs[sent:]), flush=True)
             sent = len(jobs)
-    print(json.dumps({"new": len(jobs), "skipped_low_budget": skipped_budget,
+    print(json.dumps({"new": len(jobs), "skipped_low_budget": skipped_budget, "minimum": minimum, "with_estimate": with_estimate,
                       "titles": [j["title"][:40] for j in jobs]}, ensure_ascii=False))
     if dry or not jobs:
         if dry:
