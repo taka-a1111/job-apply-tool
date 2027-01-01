@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<!-- BUILD_TAG: 2026-12-30a -->
+<!-- BUILD_TAG: 2027-01-01a -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
@@ -370,12 +370,12 @@
     </div>
   </div>
 
-  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2026-12-28c</div>
+  <div style="text-align:center; font-size:11px; color:#4a525c; padding:18px 0 6px;">build 2027-01-01a</div>
 
   <div class="toast" id="toast">コピーしました！</div>
 
 <script>
-console.log('BUILD_TAG: 2026-12-30a');
+console.log('BUILD_TAG: 2027-01-01a');
 
 // build 2026-12-15b：更新ボタンとロゴ／Castのタップでの更新は廃止。一覧は自動で最新にする
 //   ・アプリを開いたとき
@@ -966,8 +966,10 @@ function fetchedDate(j){
 function appliedBetween(from, to){
   return JOBS.filter(function(j){ return j.status==='応募済み' && j.appliedTs>=from && (!to || j.appliedTs<to); });
 }
+// 定時の自動送信で送る案件だけを数える。SOKUDAN は定時では送らず、本人の「全部送って」のときだけ送るので外す（build 2027-01-01a）
+const MANUAL_ONLY_PLATFORMS=['SOKUDAN'];
 function sendableJobs(){
-  return JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed && !(j.contract); });
+  return JOBS.filter(function(j){ return isReady(j) && !isExpired(j) && !j.closed && !(j.contract) && MANUAL_ONLY_PLATFORMS.indexOf(j.platform)<0; });
 }
 function renderAutoBox(){
   const box=document.getElementById('auto-box'); if(!box) return;
